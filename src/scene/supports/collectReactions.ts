@@ -16,7 +16,7 @@ export interface ReactionDatum extends GlyphInstance<ReactionGlyphName> {
   nodeId: string;
 }
 
-const FORCE_DOFS = [Dof.Ux, Dof.Uy] as const;
+const FORCE_DOFS = [Dof.Ux, Dof.Uz] as const;
 
 function isFiniteReaction(v: number, eps: number): boolean {
   return Number.isFinite(v) && Math.abs(v) > eps;
@@ -61,8 +61,8 @@ export function collectReactionInstances(
       });
     }
 
-    if (bc.dirichlet[Dof.Rz] !== undefined) {
-      const value = reactions[dofIndex.indexlOf(bc.nodeId, Dof.Rz)] ?? 0;
+    if (bc.dirichlet[Dof.Ry] !== undefined) {
+      const value = reactions[dofIndex.indexlOf(bc.nodeId, Dof.Ry)] ?? 0;
       if (!isFiniteReaction(value, momentEpsilon)) continue;
       out.push({
         x: node.pos.x,
@@ -70,7 +70,7 @@ export function collectReactionInstances(
         angle: 0,
         glyph: value >= 0 ? 'reactionMomentCcw' : 'reactionMomentCw',
         value,
-        dof: Dof.Rz,
+        dof: Dof.Ry,
         nodeId: bc.nodeId,
       });
     }

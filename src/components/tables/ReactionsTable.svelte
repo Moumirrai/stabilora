@@ -12,7 +12,7 @@
   }
 
   function dofLabel(dof: Dof): string {
-    return dof === Dof.Ux ? 'Fx' : dof === Dof.Uy ? 'Fy' : 'Mz';
+    return dof === Dof.Ux ? 'Fx' : dof === Dof.Uz ? 'Fz' : 'My';
   }
 
   function reactionNodeName(nodeId: string): string {

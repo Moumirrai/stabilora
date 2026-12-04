@@ -38,6 +38,7 @@ export function buildFrame(bays: number, storeys: number): Transaction {
 
   const xs = new AddCrossectionOperation({
     area: 0.02,
+    height: 0.4,
     Iy: 8.33e-5,
     Iz: 8.33e-5,
   });
@@ -115,8 +116,8 @@ export function buildFrame(bays: number, storeys: number): Transaction {
       type: 'nodal',
       loadCaseID: lc.id,
       Fx: 25000,
-      Fy: 0,
-      Mz: 0,
+      Fz: 0,
+      My: 0,
     });
     ts.addCommand(load);
   }
@@ -128,8 +129,8 @@ export function buildFrame(bays: number, storeys: number): Transaction {
       type: 'nodal',
       loadCaseID: lc.id,
       Fx: 0,
-      Fy: 120000,
-      Mz: 0,
+      Fz: 120000,
+      My: 0,
     });
     ts.addCommand(load);
   }

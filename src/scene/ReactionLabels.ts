@@ -18,7 +18,7 @@ const LABEL_MARGIN_PX = 10;
 
 function formatReaction(value: number, dof: Dof): string {
   const a = Math.abs(value);
-  if (dof === Dof.Rz) {
+  if (dof === Dof.Ry) {
     if (a >= 1000) return `${(a / 1000).toFixed(1)} kNm`;
     return `${a.toFixed(1)} Nm`;
   }
@@ -94,7 +94,7 @@ export class ReactionLabels {
     const system = this.labels.system;
     system.beginStream();
     for (const d of this.data) {
-      if (d.dof === Dof.Rz) {
+      if (d.dof === Dof.Ry) {
         const m = (MOMENT_OUTER * this.reactionSizePx) / scale + marginWorld;
         const east = d.glyph === 'reactionMomentCcw';
         const sx = east ? 1 : -1;

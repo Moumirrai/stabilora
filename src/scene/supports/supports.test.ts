@@ -4,7 +4,7 @@ import { GLYPH_DEFS } from '../../viewport/rendering/glyphs/supportGlyphs';
 // arcora's root barrel loads its WASM solver on import; these unit tests only
 // need the enum.
 vi.mock('@stabilora/arcora', () => ({
-  Dof: { Ux: 0, Uy: 1, Rz: 2 },
+  Dof: { Ux: 0, Uz: 1, Ry: 2 },
 }));
 import { collectSupportInstances, type SupportModel } from './collectSupports';
 import { classifySupport, SUPPORT_KINDS } from './supportKinds';
@@ -27,8 +27,8 @@ describe('classifySupport', () => {
     [true, false, false, 'verticalRoller'],
     [false, false, true, 'rotationOnly'],
     [false, false, false, null],
-  ])('ux=%s uy=%s rz=%s -> %s', (ux, uy, rz, kind) => {
-    expect(classifySupport(ux, uy, rz)).toBe(kind);
+  ])('ux=%s uz=%s ry=%s -> %s', (ux, uz, ry, kind) => {
+    expect(classifySupport(ux, uz, ry)).toBe(kind);
   });
 
   it('every kind references an existing glyph', () => {
@@ -121,7 +121,7 @@ describe('collectSupportInstances', () => {
   });
 
   it('roller turns 90 degrees depending on the constrained DOF', () => {
-    const [uy, ux] = collectSupportInstances(
+    const [uz, ux] = collectSupportInstances(
       model(
         new Map([
           ['a', { nodeId: 'a', rotation: 0, dirichlet: { 1: 0 } }],
@@ -129,7 +129,7 @@ describe('collectSupportInstances', () => {
         ])
       )
     );
-    expect(uy.angle).toBeCloseTo(0);
+    expect(uz.angle).toBeCloseTo(0);
     expect(ux.angle).toBeCloseTo(-90 * DEG);
     // Constraint along local x: the body points along +x.
     const [bx, bz] = body(ux.angle);

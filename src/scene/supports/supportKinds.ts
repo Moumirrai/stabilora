@@ -36,25 +36,25 @@ export const SPRING_GLYPHS: Record<Dof, GlyphSpec> = {
     baseAngle: -QUARTER,
     orientation: 'local',
   },
-  [Dof.Uy]: {
+  [Dof.Uz]: {
     glyph: 'springTranslation',
     baseAngle: 0,
     orientation: 'local',
   },
-  [Dof.Rz]: { glyph: 'springRotation', baseAngle: 0, orientation: 'local' },
+  [Dof.Ry]: { glyph: 'springRotation', baseAngle: 0, orientation: 'local' },
 };
 
 export function classifySupport(
   ux: boolean,
-  uy: boolean,
-  rz: boolean
+  uz: boolean,
+  ry: boolean
 ): SupportKind | null {
-  if (ux && uy && rz) return 'fixed';
-  if (ux && uy) return 'pin';
-  if (uy && rz) return 'slider';
-  if (ux && rz) return 'verticalSlider';
-  if (uy) return 'roller';
+  if (ux && uz && ry) return 'fixed';
+  if (ux && uz) return 'pin';
+  if (uz && ry) return 'slider';
+  if (ux && ry) return 'verticalSlider';
+  if (uz) return 'roller';
   if (ux) return 'verticalRoller';
-  if (rz) return 'rotationOnly';
+  if (ry) return 'rotationOnly';
   return null;
 }

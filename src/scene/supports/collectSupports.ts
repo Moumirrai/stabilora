@@ -10,7 +10,7 @@ import {
 import { angleAwayFromElements, type Point2 } from './supportOrientation';
 
 // DOFs that can carry a spring; also the order their glyphs are drawn in.
-const SPRING_DOFS = [Dof.Ux, Dof.Uy, Dof.Rz] as const;
+const SPRING_DOFS = [Dof.Ux, Dof.Uz, Dof.Ry] as const;
 
 export interface SupportModel {
   nodes: ReadonlyMap<string, { pos: Point2 }>;
@@ -30,7 +30,7 @@ export function collectSupportInstances(
     if (!node) continue;
 
     const fixed = (dof: Dof) => bc.dirichlet?.[dof] !== undefined;
-    const kind = classifySupport(fixed(Dof.Ux), fixed(Dof.Uy), fixed(Dof.Rz));
+    const kind = classifySupport(fixed(Dof.Ux), fixed(Dof.Uz), fixed(Dof.Ry));
     const place = (spec: GlyphSpec) =>
       out.push({
         x: node.pos.x,

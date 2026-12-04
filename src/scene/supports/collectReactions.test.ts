@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@stabilora/arcora', () => ({
-  Dof: { Ux: 0, Uy: 1, Rz: 2 },
+  Dof: { Ux: 0, Uz: 1, Ry: 2 },
 }));
 
 import {
