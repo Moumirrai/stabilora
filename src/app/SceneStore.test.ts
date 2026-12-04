@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  RepositoryChange,
+  RepositoryChangeKind,
+  TransactionChanges,
+} from '@stabilora/arcora';
+import type { Scene } from '../scene/Scene';
+import { SceneStore } from './SceneStore.svelte';
+
+type RepositoryListener = (changes: TransactionChanges) => void;
+
+function fakeScene() {
+  let repositoryListener: RepositoryListener | null = null;
+  let solveListener: (() => void) | null = null;
+  let selectionListener: (() => void) | null = null;
+
+  const scene = {
+    repository: {
+      onChange(listener: RepositoryListener) {
+        repositoryListener = listener;
+        return () => {
+          if (repositoryListener === listener) repositoryListener = null;
+        };
+      },
+    },
+    solver: {
+      onSolve(listener: () => void) {
+        solveListener = listener;
+        return () => {
+          if (solveListener === listener) solveListener = null;
+        };
+      },
+    },
+    selection: {
+      onChange(listener: () => void) {
+        selectionListener = listener;
+        return () => {
+          if (selectionListener === listener) selectionListener = null;
+        };
+      },
+    },
+  } as unknown as Scene;
+
+  return {
+    scene,
+    emitRepository(changes: TransactionChanges) {
+      repositoryListener?.(changes);
+    },
+    emitSolve() {
+      solveListener?.();
+    },
+    emitSelection() {
+      selectionListener?.();
+    },
+  };
+}
+
+function repositoryChange(
+  kind: RepositoryChangeKind,
+  id = 'id'
+): RepositoryChange {
+  return { kind, id };
+}
+
+function transaction(
+  kind: RepositoryChangeKind,
+  sections: keyof TransactionChanges | (keyof TransactionChanges)[] = 'added'
+): TransactionChanges {
+  const changes = {
+    added: new Map<string, RepositoryChange>(),
+    changed: new Map<string, RepositoryChange>(),
+    removed: new Map<string, RepositoryChange>(),
+  };
+  for (const section of [sections].flat()) {
+    changes[section].set(`${kind}:id`, repositoryChange(kind));
+  }
+  return changes;
+}
+
+describe('SceneStore', () => {
+  it('keys repository signals by change kind', () => {
+    const fake = fakeScene();
+    const store = new SceneStore();
+    store.attach(fake.scene);
+
+    const before = store.version(['node']);
+    fake.emitRepository(transaction('element'));
+    expect(store.version(['node'])).toBe(before);
+
+    fake.emitRepository(transaction('node'));
+    expect(store.version(['node'])).toBe(before + 1);
+  });
+
+  it('bumps a kind once even when a transaction adds, changes and removes', () => {
+    const fake = fakeScene();
+    const store = new SceneStore();
+    store.attach(fake.scene);
+
+    const before = store.version(['node']);
+    fake.emitRepository(transaction('node', ['added', 'changed', 'removed']));
+    expect(store.version(['node'])).toBe(before + 1);
+  });
+
+  it('keeps the solver signal separate from model versions', () => {
+    const fake = fakeScene();
+    const store = new SceneStore();
+    store.attach(fake.scene);
+
+    const modelBefore = store.version(['node']);
+    const solveBefore = store.version(['node'], { solve: true });
+    fake.emitSolve();
+    expect(store.version(['node'])).toBe(modelBefore);
+    expect(store.version(['node'], { solve: true })).toBe(solveBefore + 1);
+  });
+
+  it('publishes selection changes through a dedicated signal', () => {
+    const fake = fakeScene();
+    const store = new SceneStore();
+    store.attach(fake.scene);
+
+    const before = store.selectionVersion();
+    fake.emitSelection();
+    expect(store.selectionVersion()).toBe(before + 1);
+  });
+
+  it('detaches all scene listeners', () => {
+    const fake = fakeScene();
+    const store = new SceneStore();
+    store.attach(fake.scene);
+
+    store.attach(fakeScene().scene);
+    const afterAttach = store.version(['node'], { solve: true });
+    const selectionAfterAttach = store.selectionVersion();
+    fake.emitRepository(transaction('node'));
+    fake.emitSolve();
+    fake.emitSelection();
+
+    expect(store.version(['node'], { solve: true })).toBe(afterAttach);
+    expect(store.selectionVersion()).toBe(selectionAfterAttach);
+  });
+});

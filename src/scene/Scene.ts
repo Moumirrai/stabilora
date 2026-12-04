@@ -54,6 +54,7 @@ export class Scene {
 
   readonly viewport: ViewportEngine;
   private unsubOnChange: () => void;
+  private unsubSolve: () => void;
   private unsubSelection: () => void;
   readonly interaction: InteractionController;
   readonly tools: ToolManager;
@@ -110,6 +111,11 @@ export class Scene {
       }
     );
     this.nodeLabels.syncAll();
+
+    this.unsubSolve = this.solver.onSolve((result) => {
+      if (result) this.renderReactions(result);
+      else this.clearReactions();
+    });
 
     this.unsubSelection = this.selection.onChange(() => this.renderSelection());
 
@@ -188,6 +194,10 @@ export class Scene {
     this.reactionMesh.visible = false;
     this.reactionLabels.clear();
     this.viewport.requestRender();
+  }
+
+  get reactions(): readonly ReactionDatum[] {
+    return this.reactionData;
   }
 
   setSupportSize(size: number): void {
@@ -278,7 +288,7 @@ export class Scene {
   solve(): SolveResult | null {
     const loadCaseId = this.model.loadCases.keys().next().value;
     if (!loadCaseId) {
-      this.clearReactions();
+      this.solver.clear();
       return null;
     }
     try {
@@ -286,11 +296,10 @@ export class Scene {
       const res = this.solver.solve(loadCaseId);
       this.lastSolveMs = performance.now() - startTime;
       console.log(`Solve took ${this.lastSolveMs.toFixed(2)} ms`);
-      this.renderReactions(res);
       return res;
     } catch (err) {
       console.error('Solve failed', err);
-      this.clearReactions();
+      this.solver.clear();
       return null;
     }
   }
@@ -300,6 +309,7 @@ export class Scene {
     this.solveScheduled = false;
     this.tools.destroy();
     this.interaction.destroy();
+    this.unsubSolve();
     this.unsubSelection();
     this.unsubOnChange();
     this.nodeLabels.dispose();

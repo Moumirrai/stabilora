@@ -50,8 +50,19 @@ export class SelectionController {
     this._notify();
   }
 
+  replaceSelection(entities: Selectable[]): void {
+    if (
+      entities.length === this._selected.size &&
+      entities.every((e) => this._selected.has(e.id))
+    )
+      return;
+    this._selected.clear();
+    for (const e of entities) this._selected.set(e.id, e);
+    this._notify();
+  }
+
   setHovered(entity: Selectable | null): void {
-    if (this._hovered === entity) return;
+    if (this._hovered?.id === entity?.id) return;
     this._hovered = entity;
     this._notify();
   }

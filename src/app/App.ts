@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store';
 import type { Scene } from '../scene/Scene';
+import { sceneStore } from './SceneStore.svelte';
 
 export const canUndo = writable(false);
 export const canRedo = writable(false);
@@ -9,6 +10,7 @@ class App {
 
   setScene(scene: Scene): void {
     this.scene = scene;
+    sceneStore.attach(scene);
     this.refreshUndoRedo();
     scene.repository.onChange(() => this.refreshUndoRedo());
   }
