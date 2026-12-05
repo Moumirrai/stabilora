@@ -64,6 +64,23 @@ export class SpatialIndex {
     return this.tree.all();
   }
 
+  rebuild(model: Model): void {
+    this.clear();
+    for (const node of model.nodes.values()) {
+      const item = makeNodeItem(node);
+      this.tree.insert(item);
+      this.byId.set(node.id, item);
+    }
+    for (const element of model.elements.values()) {
+      const nodeA = model.nodes.get(element.nodeIDs[0]);
+      const nodeB = model.nodes.get(element.nodeIDs[1]);
+      if (!nodeA || !nodeB) continue;
+      const item = makeElementItem(element.id, nodeA.pos, nodeB.pos);
+      this.tree.insert(item);
+      this.byId.set(element.id, item);
+    }
+  }
+
   sync(changes: TransactionChanges, model: Model): void {
     for (const [, change] of changes.added) {
       this.insertChange(change.id, change, model);

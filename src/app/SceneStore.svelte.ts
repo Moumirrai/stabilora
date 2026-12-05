@@ -36,11 +36,17 @@ export class SceneStore {
     // Counters are monotonic, so a new scene never reuses a version value.
     this.sceneTick++;
 
-    const unsubRepository = scene.repository.onChange((changes) => {
+    const unsubRepository = scene.repository.onChange((event) => {
+      if (event.type === 'reset') {
+        for (const kind of ALL_REPOSITORY_KINDS) this.versions[kind]++;
+        return;
+      }
       const kinds = new Set<RepositoryChangeKind>();
-      for (const change of changes.added.values()) kinds.add(change.kind);
-      for (const change of changes.changed.values()) kinds.add(change.kind);
-      for (const change of changes.removed.values()) kinds.add(change.kind);
+      for (const change of event.changes.added.values()) kinds.add(change.kind);
+      for (const change of event.changes.changed.values())
+        kinds.add(change.kind);
+      for (const change of event.changes.removed.values())
+        kinds.add(change.kind);
       for (const kind of kinds) this.versions[kind]++;
     });
     const unsubSolve = scene.solver.onSolve(() => {

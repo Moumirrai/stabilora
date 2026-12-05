@@ -3,7 +3,6 @@ import {
   ModelRepository,
   Solver,
   type SolveResult,
-  type TransactionChanges,
 } from '@stabilora/arcora';
 import { SpatialIndex } from '../spatial/SpatialIndex';
 import { hitTestPrecise, type HitResult } from '../spatial/hitTest';
@@ -101,15 +100,18 @@ export class Scene {
 
     this.nodeLabels = new NodeLabels(this.model, this.labels);
     this.reactionLabels = new ReactionLabels(this.labels, viewport);
-    this.unsubOnChange = this.repository.onChange(
-      (changes: TransactionChanges) => {
-        this.spatialIndex.sync(changes, this.model);
-        this.nodeLabels.sync(changes);
-        this.renderSync();
-        // solve last so a solver failure can never block the visual update
-        this.scheduleSolve();
+    this.unsubOnChange = this.repository.onChange((event) => {
+      if (event.type === 'reset') {
+        this.onModelRestored();
+        return;
       }
-    );
+      const changes = event.changes;
+      this.spatialIndex.sync(changes, this.model);
+      this.nodeLabels.sync(changes);
+      this.renderSync();
+      // solve last so a solver failure can never block the visual update
+      this.scheduleSolve();
+    });
     this.nodeLabels.syncAll();
 
     this.unsubSolve = this.solver.onSolve((result) => {
@@ -125,6 +127,16 @@ export class Scene {
     this.tools.register(new HandTool());
     this.tools.setActive(SelectMoveTool.ID);
     this.interaction.onMiddleDoubleClick.subscribe(() => this.fitInView());
+  }
+
+  private onModelRestored(): void {
+    this.selection.clearSelection();
+    this.selection.setHovered(null);
+    this.solver.clear();
+    this.spatialIndex.rebuild(this.model);
+    this.nodeLabels.syncAll();
+    this.renderSync();
+    this.scheduleSolve();
   }
 
   renderSync(): void {

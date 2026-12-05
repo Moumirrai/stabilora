@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type {
   RepositoryChange,
   RepositoryChangeKind,
+  RepositoryEvent,
   TransactionChanges,
 } from '@stabilora/arcora';
 import type { Scene } from '../scene/Scene';
-import { SceneStore } from './SceneStore.svelte';
+import { ALL_REPOSITORY_KINDS, SceneStore } from './SceneStore.svelte';
 
-type RepositoryListener = (changes: TransactionChanges) => void;
+type RepositoryListener = (event: RepositoryEvent) => void;
 
 function fakeScene() {
   let repositoryListener: RepositoryListener | null = null;
@@ -44,7 +45,10 @@ function fakeScene() {
   return {
     scene,
     emitRepository(changes: TransactionChanges) {
-      repositoryListener?.(changes);
+      repositoryListener?.({ type: 'change', changes });
+    },
+    emitReset() {
+      repositoryListener?.({ type: 'reset' });
     },
     emitSolve() {
       solveListener?.();
@@ -99,6 +103,26 @@ describe('SceneStore', () => {
     const before = store.version(['node']);
     fake.emitRepository(transaction('node', ['added', 'changed', 'removed']));
     expect(store.version(['node'])).toBe(before + 1);
+  });
+
+  it('bumps every kind on a wholesale reset', () => {
+    const fake = fakeScene();
+    const store = new SceneStore();
+    store.attach(fake.scene);
+
+    const before = ALL_REPOSITORY_KINDS.reduce(
+      (acc, kind) => {
+        acc[kind] = store.version([kind]);
+        return acc;
+      },
+      {} as Record<RepositoryChangeKind, number>
+    );
+
+    fake.emitReset();
+
+    for (const kind of ALL_REPOSITORY_KINDS) {
+      expect(store.version([kind])).toBe(before[kind]! + 1);
+    }
   });
 
   it('keeps the solver signal separate from model versions', () => {
