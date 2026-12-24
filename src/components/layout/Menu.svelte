@@ -8,6 +8,8 @@
   import * as Tooltip from '$lib/components/ui/tooltip';
   import { downloadProject } from '../../project/project';
 
+  let { onToggleSidebar }: { onToggleSidebar?: () => void } = $props();
+
   let fileInput: HTMLInputElement | undefined;
 
   function handleNew() {
@@ -65,6 +67,10 @@
     <Menubar.Content>
       <Menubar.Item onclick={() => app.scene?.fitInView()}
         >Fit in view</Menubar.Item
+      >
+      <Menubar.Separator />
+      <Menubar.Item onclick={() => onToggleSidebar?.()}
+        >Toggle Floating Sidebar</Menubar.Item
       >
     </Menubar.Content>
   </Menubar.Menu>

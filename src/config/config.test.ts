@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_SIDEBAR_CONFIG,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+  mergeAppConfig,
+} from './config';
+
+describe('mergeAppConfig sidebar state', () => {
+  it('falls back to the default sidebar state when missing', () => {
+    expect(mergeAppConfig({}).sidebar).toEqual(DEFAULT_SIDEBAR_CONFIG);
+  });
+
+  it('preserves valid saved sidebar state', () => {
+    expect(
+      mergeAppConfig({ sidebar: { docked: false, width: 420 } }).sidebar
+    ).toEqual({ docked: false, width: 420 });
+  });
+
+  it('clamps saved widths and falls back for invalid fields', () => {
+    expect(
+      mergeAppConfig({ sidebar: { docked: false, width: 10 } }).sidebar
+    ).toEqual({ docked: false, width: SIDEBAR_MIN_WIDTH });
+    expect(
+      mergeAppConfig({ sidebar: { docked: 'yes', width: 9999 } }).sidebar
+    ).toEqual({ docked: true, width: SIDEBAR_MAX_WIDTH });
+    expect(
+      mergeAppConfig({ sidebar: { docked: false, width: 'wide' } }).sidebar
+    ).toEqual({ docked: false, width: DEFAULT_SIDEBAR_CONFIG.width });
+  });
+});

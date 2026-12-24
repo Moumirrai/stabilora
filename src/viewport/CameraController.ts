@@ -56,7 +56,7 @@ export class CameraController {
 
     this.config = {
       minZoom: config.minZoom ?? 0.001,
-      maxZoom: config.maxZoom ?? 200,
+      maxZoom: config.maxZoom ?? 100_000,
       zoomSpeed: config.zoomSpeed ?? 1,
       panEnabled: config.panEnabled ?? true,
       zoomEnabled: config.zoomEnabled ?? true,

@@ -16,10 +16,16 @@ export interface UnitsConfig {
   pressure: PressureUnit;
 }
 
+export interface SidebarConfig {
+  docked: boolean;
+  width: number;
+}
+
 export interface AppConfig {
   version: 1;
   newProjectUnits: UnitsConfig;
   precision: number;
+  sidebar: SidebarConfig;
 }
 
 export interface ProjectConfig {
@@ -39,10 +45,19 @@ export const DEFAULT_UNITS: UnitsConfig = {
 
 export const DEFAULT_PRECISION = 3;
 
+export const SIDEBAR_MIN_WIDTH = 250;
+export const SIDEBAR_MAX_WIDTH = 600;
+
+export const DEFAULT_SIDEBAR_CONFIG: SidebarConfig = {
+  docked: true,
+  width: 350,
+};
+
 export const DEFAULT_APP_CONFIG = {
   version: 1,
   newProjectUnits: DEFAULT_UNITS,
   precision: DEFAULT_PRECISION,
+  sidebar: DEFAULT_SIDEBAR_CONFIG,
 } satisfies AppConfig;
 
 export function createProjectConfig(
@@ -87,11 +102,30 @@ function mergePrecision(value: unknown): number {
     : DEFAULT_PRECISION;
 }
 
+function mergeSidebar(value: unknown): SidebarConfig {
+  const saved = asRecord(value);
+  const width =
+    typeof saved.width === 'number' && Number.isFinite(saved.width)
+      ? Math.max(
+          SIDEBAR_MIN_WIDTH,
+          Math.min(SIDEBAR_MAX_WIDTH, Math.round(saved.width))
+        )
+      : DEFAULT_SIDEBAR_CONFIG.width;
+  return {
+    docked:
+      typeof saved.docked === 'boolean'
+        ? saved.docked
+        : DEFAULT_SIDEBAR_CONFIG.docked,
+    width,
+  };
+}
+
 export function mergeAppConfig(value: unknown): AppConfig {
   const saved = asRecord(value);
   return {
     version: 1,
     newProjectUnits: mergeUnits(saved.newProjectUnits),
     precision: mergePrecision(saved.precision),
+    sidebar: mergeSidebar(saved.sidebar),
   };
 }

@@ -131,7 +131,7 @@
   }
 </script>
 
-<div class={cn('pb-12', className)}>
+<div class={cn('pb-16', className)}>
   <div class="space-y-4 py-4">
     <div class="px-3 py-2">
       <h2 class="mb-2 px-4 text-lg font-semibold tracking-tight">Stabilora</h2>
