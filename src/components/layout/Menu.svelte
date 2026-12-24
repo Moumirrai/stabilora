@@ -3,28 +3,58 @@
   import { Button } from '$lib/components/ui/button';
   import { Separator } from '$lib/components/ui/separator';
   import { Undo, Redo, Code } from '@lucide/svelte';
-  import { app, canUndo, canRedo } from '../../app/App';
+  import { app } from '../../app/App';
+  import { sceneStore } from '../../app/SceneStore.svelte';
   import * as Tooltip from '$lib/components/ui/tooltip';
+  import { downloadProject } from '../../project/project';
 
-  function fitInView() {
-    app.scene?.fitInView();
+  let fileInput: HTMLInputElement | undefined;
+
+  function handleNew() {
+    app.project?.reset();
+  }
+
+  function handleSave() {
+    const project = app.project?.snapshot();
+    if (project) downloadProject(project);
+  }
+
+  async function handleOpen(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    const currentProject = app.project;
+    input.value = '';
+    if (!file || !currentProject) return;
+
+    try {
+      await currentProject.openFile(file);
+    } catch (error) {
+      alert(
+        `Could not open project: ${error instanceof Error ? error.message : error}`
+      );
+    }
   }
 </script>
+
+<input
+  bind:this={fileInput}
+  type="file"
+  accept=".json,application/json"
+  class="hidden"
+  onchange={handleOpen}
+/>
 
 <Menubar.Root class="rounded-none border-b border-none px-2">
   <Menubar.Menu>
     <Menubar.Trigger class="font-bold">File</Menubar.Trigger>
     <Menubar.Content>
-      <Menubar.Item>
+      <Menubar.Item onclick={handleNew}>
         New <Menubar.Shortcut>Ctrl + N</Menubar.Shortcut>
       </Menubar.Item>
-      <Menubar.Item>Open</Menubar.Item>
+      <Menubar.Item onclick={() => fileInput?.click()}>Open</Menubar.Item>
       <Menubar.Separator />
-      <Menubar.Item>
+      <Menubar.Item onclick={handleSave}>
         Save <Menubar.Shortcut>Ctrl + S</Menubar.Shortcut>
-      </Menubar.Item>
-      <Menubar.Item>
-        Save As<Menubar.Shortcut>Ctrl + Shift + S</Menubar.Shortcut>
       </Menubar.Item>
       <Menubar.Separator />
       <Menubar.Item>Preferences</Menubar.Item>
@@ -59,7 +89,7 @@
   <Tooltip.Root delayDuration={0}>
     <Tooltip.Trigger id="undo_tooltip">
       <Button
-        disabled={!$canUndo}
+        disabled={!sceneStore.canUndo}
         onclick={() => {
           app.scene?.undo();
         }}
@@ -72,7 +102,7 @@
   <Tooltip.Root delayDuration={0}>
     <Tooltip.Trigger id="redo_tooltip">
       <Button
-        disabled={!$canRedo}
+        disabled={!sceneStore.canRedo}
         onclick={() => {
           app.scene?.redo();
         }}

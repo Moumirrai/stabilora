@@ -1,7 +1,4 @@
-import type {
-  RepositoryChangeKind,
-  TransactionChanges,
-} from '@stabilora/arcora';
+import type { RepositoryChangeKind } from '@stabilora/arcora';
 import type { Scene } from '../scene/Scene';
 
 const INITIAL_VERSIONS = {
@@ -25,18 +22,21 @@ function emptyVersions(): Record<RepositoryChangeKind, number> {
 /** Publishes reactive change signals from the scene; the scene stays the source of truth. */
 export class SceneStore {
   versions = $state<Record<RepositoryChangeKind, number>>(emptyVersions());
+  historyTick = $state(0);
   solveTick = $state(0);
   selectionTick = $state(0);
   sceneTick = $state(0);
 
-  #detach: (() => void) | null = null;
+  #scene: Scene | null = null;
 
-  attach(scene: Scene): void {
-    this.#detach?.();
+  attach(scene: Scene): () => void {
+    this.#scene = scene;
     // Counters are monotonic, so a new scene never reuses a version value.
     this.sceneTick++;
+    this.historyTick++;
 
     const unsubRepository = scene.repository.onChange((event) => {
+      this.historyTick++;
       if (event.type === 'reset') {
         for (const kind of ALL_REPOSITORY_KINDS) this.versions[kind]++;
         return;
@@ -56,12 +56,22 @@ export class SceneStore {
       this.selectionTick++;
     });
 
-    this.#detach = () => {
+    return () => {
       unsubRepository();
       unsubSolve();
       unsubSelection();
-      this.#detach = null;
+      this.#scene = null;
     };
+  }
+
+  get canUndo(): boolean {
+    this.historyTick;
+    return (this.#scene?.repository.undoStack.length ?? 0) > 0;
+  }
+
+  get canRedo(): boolean {
+    this.historyTick;
+    return (this.#scene?.repository.redoStack.length ?? 0) > 0;
   }
 
   /** Combined signal for consumers that read scene/model data. */

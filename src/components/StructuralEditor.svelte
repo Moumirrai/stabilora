@@ -17,6 +17,7 @@
   import { SelectMoveTool } from '../tools/SelectMoveTool';
   import { HandTool } from '../tools/HandTool';
   import { app } from '../app/App';
+  import { CurrentProject } from '../project/CurrentProject.svelte';
   import { buildFrame } from '../utils/DemoFrame';
 
   let toolbarItems = $state([
@@ -91,20 +92,36 @@
     scene.repository.commit(buildFrame(8, 8));
   }
 
-  async function handleViewport(viewport: ViewportEngine): Promise<() => void> {
+  async function handleViewport(
+    viewport: ViewportEngine,
+    isCancelled: () => boolean
+  ): Promise<() => void> {
     // Scene owns rendering, selection and pointer interaction (see
     // InteractionController). The Svelte layer only wires up the viewport.
     const scene = await Scene.create(viewport);
-    app.setScene(scene);
-    loadModel();
+    if (isCancelled()) {
+      scene.destroy();
+      return () => {};
+    }
 
-    scene.fitInView(true);
+    const { project, restored } = await CurrentProject.create(scene);
+    if (isCancelled()) {
+      scene.destroy();
+      return () => {};
+    }
+
+    app.attach(project);
+    if (!restored) {
+      loadModel();
+      scene.fitInView(true);
+    }
 
     syncToolbar();
     const unsubTools = scene.tools.onChanged.subscribe(syncToolbar);
 
     return () => {
       unsubTools();
+      app.detach(project);
       scene.destroy();
     };
   }

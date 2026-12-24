@@ -15,8 +15,13 @@ function fakeScene() {
   let solveListener: (() => void) | null = null;
   let selectionListener: (() => void) | null = null;
 
+  const undoStack: unknown[] = [];
+  const redoStack: unknown[] = [];
+
   const scene = {
     repository: {
+      undoStack,
+      redoStack,
       onChange(listener: RepositoryListener) {
         repositoryListener = listener;
         return () => {
@@ -44,6 +49,8 @@ function fakeScene() {
 
   return {
     scene,
+    undoStack,
+    redoStack,
     emitRepository(changes: TransactionChanges) {
       repositoryListener?.({ type: 'change', changes });
     },
@@ -150,16 +157,39 @@ describe('SceneStore', () => {
   it('detaches all scene listeners', () => {
     const fake = fakeScene();
     const store = new SceneStore();
-    store.attach(fake.scene);
+    const detach = store.attach(fake.scene);
+    detach();
 
-    store.attach(fakeScene().scene);
-    const afterAttach = store.version(['node'], { solve: true });
-    const selectionAfterAttach = store.selectionVersion();
+    const afterDetach = store.version(['node'], { solve: true });
+    const selectionAfterDetach = store.selectionVersion();
     fake.emitRepository(transaction('node'));
     fake.emitSolve();
     fake.emitSelection();
 
-    expect(store.version(['node'], { solve: true })).toBe(afterAttach);
-    expect(store.selectionVersion()).toBe(selectionAfterAttach);
+    expect(store.version(['node'], { solve: true })).toBe(afterDetach);
+    expect(store.selectionVersion()).toBe(selectionAfterDetach);
+  });
+
+  it('derives undo and redo availability from the repository history', () => {
+    const fake = fakeScene();
+    const store = new SceneStore();
+    const detach = store.attach(fake.scene);
+
+    expect(store.canUndo).toBe(false);
+    expect(store.canRedo).toBe(false);
+
+    fake.undoStack.push({});
+    fake.emitRepository(transaction('node'));
+    expect(store.canUndo).toBe(true);
+
+    fake.undoStack.pop();
+    fake.redoStack.push({});
+    fake.emitRepository(transaction('node'));
+    expect(store.canUndo).toBe(false);
+    expect(store.canRedo).toBe(true);
+
+    detach();
+    expect(store.canUndo).toBe(false);
+    expect(store.canRedo).toBe(false);
   });
 });

@@ -5,7 +5,8 @@
 
   type ViewportCleanup = void | (() => void);
   type ViewportSetup = (
-    viewport: ViewportEngineType
+    viewport: ViewportEngineType,
+    isCancelled: () => boolean
   ) => ViewportCleanup | Promise<ViewportCleanup>;
 
   let {
@@ -31,7 +32,7 @@
       }
       engine = created;
 
-      const result = await onviewport?.(created);
+      const result = await onviewport?.(created, () => cancelled);
       if (cancelled) {
         if (typeof result === 'function') result();
         created.destroy();

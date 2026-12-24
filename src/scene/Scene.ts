@@ -28,6 +28,8 @@ import {
   type ReactionDatum,
 } from './supports/collectReactions';
 
+const EMPTY_VIEW_EXTENT = 20;
+
 export interface SceneOptions {
   labels?: LabelLayerOptions;
 }
@@ -247,10 +249,10 @@ export class Scene {
     ) {
       this.viewport.camera.zoomToRect(
         {
-          minX: -4000,
-          minY: -4000,
-          maxX: 4000,
-          maxY: 4000,
+          minX: -EMPTY_VIEW_EXTENT,
+          minY: -EMPTY_VIEW_EXTENT,
+          maxX: EMPTY_VIEW_EXTENT,
+          maxY: EMPTY_VIEW_EXTENT,
         },
         { instant }
       );

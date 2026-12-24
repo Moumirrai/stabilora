@@ -1,6 +1,7 @@
 <script lang="ts">
   import * as ContextMenu from '$lib/components/ui/context-menu';
-  import { app, canRedo, canUndo } from '../app/App';
+  import { app } from '../app/App';
+  import { sceneStore } from '../app/SceneStore.svelte';
 
   let { children } = $props();
 </script>
@@ -14,11 +15,17 @@
     <ContextMenu.Item onclick={() => app.scene?.fitInView()}>
       Fit in View
     </ContextMenu.Item>
-    <ContextMenu.Item disabled={!$canUndo} onclick={() => app.scene?.undo()}>
+    <ContextMenu.Item
+      disabled={!sceneStore.canUndo}
+      onclick={() => app.scene?.undo()}
+    >
       Undo
       <ContextMenu.Shortcut>Ctrl + Z</ContextMenu.Shortcut>
     </ContextMenu.Item>
-    <ContextMenu.Item disabled={!$canRedo} onclick={() => app.scene?.redo()}>
+    <ContextMenu.Item
+      disabled={!sceneStore.canRedo}
+      onclick={() => app.scene?.redo()}
+    >
       Redo
       <ContextMenu.Shortcut>Ctrl + Y</ContextMenu.Shortcut>
     </ContextMenu.Item>
@@ -28,7 +35,7 @@
       <ContextMenu.SubContent class="w-48">
         <ContextMenu.Item>
           Save Page As...
-          <ContextMenu.Shortcut>⇧⌘S</ContextMenu.Shortcut>
+          <ContextMenu.Shortcut>Shift + Cmd + S</ContextMenu.Shortcut>
         </ContextMenu.Item>
         <ContextMenu.Item>Create Shortcut...</ContextMenu.Item>
         <ContextMenu.Item>Name Window...</ContextMenu.Item>

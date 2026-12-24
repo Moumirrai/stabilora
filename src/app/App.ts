@@ -1,24 +1,29 @@
-import { writable } from 'svelte/store';
 import type { Scene } from '../scene/Scene';
+import type { CurrentProject } from '../project/CurrentProject.svelte';
 import { sceneStore } from './SceneStore.svelte';
 
-export const canUndo = writable(false);
-export const canRedo = writable(false);
-
 class App {
-  scene: Scene | null = null;
+  project: CurrentProject | null = null;
+  #detachStore: (() => void) | undefined;
 
-  setScene(scene: Scene): void {
-    this.scene = scene;
-    sceneStore.attach(scene);
-    this.refreshUndoRedo();
-    scene.repository.onChange(() => this.refreshUndoRedo());
+  get scene(): Scene | null {
+    return this.project?.scene ?? null;
   }
 
-  private refreshUndoRedo(): void {
-    if (!this.scene) return;
-    canUndo.set(this.scene.repository.undoStack.length > 0);
-    canRedo.set(this.scene.repository.redoStack.length > 0);
+  attach(project: CurrentProject): void {
+    this.detach();
+    this.project = project;
+    this.#detachStore = sceneStore.attach(project.scene);
+    project.startAutosave();
+  }
+
+  detach(project?: CurrentProject): void {
+    if (project && this.project !== project) return;
+
+    this.project?.dispose();
+    this.#detachStore?.();
+    this.#detachStore = undefined;
+    this.project = null;
   }
 }
 

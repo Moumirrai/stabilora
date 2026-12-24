@@ -1,0 +1,110 @@
+import { Model } from '@stabilora/arcora';
+import { config as appConfig } from '../config/config.svelte';
+import { createProjectConfig, type ProjectConfig } from '../config/config';
+import type { Scene } from '../scene/Scene';
+import { Autosave } from './autosave';
+import { indexedDBAutosaveStorage } from './autosaveStorage';
+import {
+  createProject,
+  loadProjectFile,
+  parseProject,
+  type Project,
+} from './project';
+
+export class CurrentProject {
+  config: ProjectConfig;
+  #autosave: Autosave | undefined;
+  #openRequest = 0;
+  #disposed = false;
+
+  private constructor(
+    readonly scene: Scene,
+    initialConfig: ProjectConfig
+  ) {
+    this.config = $state(initialConfig);
+  }
+
+  static async create(
+    scene: Scene
+  ): Promise<{ project: CurrentProject; restored: boolean }> {
+    let saved: unknown | null = null;
+
+    try {
+      saved = await indexedDBAutosaveStorage.load();
+    } catch (error) {
+      console.warn('Autosave load failed', error);
+    }
+
+    if (saved) {
+      try {
+        const project = parseProject(saved);
+        scene.repository.restore(project.model);
+        scene.fitInView(true);
+
+        return {
+          project: new CurrentProject(scene, {
+            id: project.id,
+            name: project.name,
+            units: { ...project.units },
+          }),
+          restored: true,
+        };
+      } catch (error) {
+        console.warn('Autosave restore failed', error);
+        await indexedDBAutosaveStorage.clear().catch((error) => {
+          console.warn('Autosave clear failed', error);
+        });
+      }
+    }
+
+    return {
+      project: new CurrentProject(
+        scene,
+        createProjectConfig(appConfig.app.newProjectUnits)
+      ),
+      restored: false,
+    };
+  }
+
+  snapshot(): Project {
+    return createProject(this.scene, $state.snapshot(this.config));
+  }
+
+  reset(): void {
+    this.#openRequest++;
+    this.config = createProjectConfig(appConfig.app.newProjectUnits);
+    this.scene.repository.restore(new Model().toSnapshot());
+    this.scene.fitInView(true);
+    void this.#autosave?.saveNow();
+  }
+
+  async openFile(file: File): Promise<void> {
+    const request = ++this.#openRequest;
+    const project = await loadProjectFile(file);
+    if (this.#disposed || request !== this.#openRequest) return;
+    this.open(project);
+  }
+
+  private open(project: Project): void {
+    this.scene.repository.restore(project.model);
+    this.config = {
+      id: project.id,
+      name: project.name,
+      units: { ...project.units },
+    };
+    this.scene.fitInView(true);
+    void this.#autosave?.saveNow();
+  }
+
+  startAutosave(): void {
+    this.#autosave ??= new Autosave(this.scene, () => this.snapshot());
+    this.#autosave.start();
+  }
+
+  dispose(): void {
+    this.#disposed = true;
+    this.#openRequest++;
+    this.#autosave?.dispose();
+    this.#autosave = undefined;
+  }
+}
