@@ -279,7 +279,7 @@
 
   {#if !isDocked}
     <div
-      class="absolute inset-y-0 right-0 z-20 w-1.5"
+      class="absolute inset-y-0 right-0 z-20 w-5"
       aria-hidden="true"
       onpointerenter={openFloatingFromHotEdge}
     ></div>
