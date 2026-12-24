@@ -6,7 +6,13 @@
   import { app } from '../../app/App';
   import { sceneStore } from '../../app/SceneStore.svelte';
   import * as Tooltip from '$lib/components/ui/tooltip';
-  import { downloadProject } from '../../project/project';
+  import {
+    encodeProjectPng,
+    isDefaultProjectName,
+    projectNameFromFileName,
+  } from '../../project/project';
+  import { projectSaver } from '../../project/projectFiles';
+  import { createProjectImage } from '../../project/projectImage';
 
   let { onToggleSidebar }: { onToggleSidebar?: () => void } = $props();
 
@@ -16,9 +22,32 @@
     app.project?.reset();
   }
 
-  function handleSave() {
+  async function handleSave(saveAs = false) {
     const project = app.project?.snapshot();
-    if (project) downloadProject(project);
+    const scene = app.scene;
+    if (!project || !scene) return;
+
+    try {
+      const target = await projectSaver.prepare(project, saveAs);
+      if (!target) return;
+
+      const pickedName =
+        target.kind === 'file' && isDefaultProjectName(project.name)
+          ? projectNameFromFileName(target.handle.name)
+          : '';
+      if (pickedName) app.project?.setName(pickedName);
+      const savedProject = pickedName
+        ? (app.project?.snapshot() ?? project)
+        : project;
+
+      const screenshot = await createProjectImage(scene, savedProject);
+      const png = await encodeProjectPng(savedProject, screenshot);
+      await projectSaver.write(target, png, savedProject);
+    } catch (error) {
+      alert(
+        `Could not save project: ${error instanceof Error ? error.message : error}`
+      );
+    }
   }
 
   async function handleOpen(event: Event) {
@@ -41,7 +70,7 @@
 <input
   bind:this={fileInput}
   type="file"
-  accept=".json,application/json"
+  accept=".png,.json,image/png,application/json"
   class="hidden"
   onchange={handleOpen}
 />
@@ -55,8 +84,11 @@
       </Menubar.Item>
       <Menubar.Item onclick={() => fileInput?.click()}>Open</Menubar.Item>
       <Menubar.Separator />
-      <Menubar.Item onclick={handleSave}>
+      <Menubar.Item onclick={() => handleSave()}>
         Save <Menubar.Shortcut>Ctrl + S</Menubar.Shortcut>
+      </Menubar.Item>
+      <Menubar.Item onclick={() => handleSave(true)}>
+        Save As <Menubar.Shortcut>Ctrl + Shift + S</Menubar.Shortcut>
       </Menubar.Item>
       <Menubar.Separator />
       <Menubar.Item>Preferences</Menubar.Item>

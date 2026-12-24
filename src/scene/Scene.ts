@@ -10,7 +10,10 @@ import { NodeMesh } from '../viewport/rendering/primitives/NodeMesh';
 import { InstancedBeamLineGroup } from '../viewport/rendering/primitives/InstancedBeamLineGroup';
 import { SupportMesh } from '../viewport/rendering/primitives/SupportMesh';
 import { ReactionMesh } from '../viewport/rendering/primitives/ReactionMesh';
-import type { ViewportEngine } from '../viewport/ViewportEngine';
+import type {
+  ViewportCaptureOptions,
+  ViewportEngine,
+} from '../viewport/ViewportEngine';
 import {
   LabelLayer,
   type LabelLayerOptions,
@@ -29,6 +32,12 @@ import {
 } from './supports/collectReactions';
 
 const EMPTY_VIEW_EXTENT = 20;
+const EMPTY_VIEW_BOUNDS = {
+  minX: -EMPTY_VIEW_EXTENT,
+  minY: -EMPTY_VIEW_EXTENT,
+  maxX: EMPTY_VIEW_EXTENT,
+  maxY: EMPTY_VIEW_EXTENT,
+};
 
 export interface SceneOptions {
   labels?: LabelLayerOptions;
@@ -240,25 +249,30 @@ export class Scene {
     this.labels.setChannelVisible(channel, visible);
   }
 
+  async capturePng(options?: ViewportCaptureOptions): Promise<Blob> {
+    const bounds = this.viewBounds() ?? EMPTY_VIEW_BOUNDS;
+    return this.viewport.capturePng(bounds, {
+      ...options,
+      hidden: [...(options?.hidden ?? []), this.reactionMesh],
+    });
+  }
+
   fitInView(instant?: boolean): void {
-    const bbox = this.spatialIndex.boundingBox();
-    if (
-      !bbox ||
-      !isFinite(bbox.maxX - bbox.minX) ||
-      !isFinite(bbox.maxY - bbox.minY)
-    ) {
-      this.viewport.camera.zoomToRect(
-        {
-          minX: -EMPTY_VIEW_EXTENT,
-          minY: -EMPTY_VIEW_EXTENT,
-          maxX: EMPTY_VIEW_EXTENT,
-          maxY: EMPTY_VIEW_EXTENT,
-        },
-        { instant }
-      );
+    const bounds = this.viewBounds();
+    if (!bounds) {
+      this.viewport.camera.zoomToRect(EMPTY_VIEW_BOUNDS, { instant });
       return;
     }
-    this.viewport.camera.zoomToRect(bbox, { marginPercent: 0.08, instant });
+    this.viewport.camera.zoomToRect(bounds, { marginPercent: 0.08, instant });
+  }
+
+  private viewBounds() {
+    const bbox = this.spatialIndex.boundingBox();
+    return bbox &&
+      isFinite(bbox.maxX - bbox.minX) &&
+      isFinite(bbox.maxY - bbox.minY)
+      ? bbox
+      : null;
   }
 
   hitTest(

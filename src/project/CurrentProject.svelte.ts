@@ -70,6 +70,13 @@ export class CurrentProject {
     return createProject(this.scene, $state.snapshot(this.config));
   }
 
+  setName(name: string): void {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === this.config.name) return;
+    this.config = { ...this.config, name: trimmed };
+    void this.#autosave?.saveNow();
+  }
+
   reset(): void {
     this.#openRequest++;
     this.config = createProjectConfig(appConfig.app.newProjectUnits);

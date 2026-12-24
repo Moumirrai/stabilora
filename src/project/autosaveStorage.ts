@@ -1,4 +1,5 @@
 import type { Project } from './project';
+import { AUTOSAVE_STORE, openProjectDatabase } from './database';
 
 export interface AutosaveStorage {
   load(): Promise<unknown | null>;
@@ -6,51 +7,15 @@ export interface AutosaveStorage {
   clear(): Promise<void>;
 }
 
-const DATABASE_NAME = 'stabilora';
-const DATABASE_VERSION = 1;
-const STORE_NAME = 'autosave';
 const CURRENT_PROJECT_KEY = 'current-project';
 
-let databasePromise: Promise<IDBDatabase> | undefined;
-
-function openDatabase(): Promise<IDBDatabase> {
-  if (!databasePromise) {
-    databasePromise = new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-
-      request.onupgradeneeded = () => {
-        const database = request.result;
-        if (!database.objectStoreNames.contains(STORE_NAME)) {
-          database.createObjectStore(STORE_NAME);
-        }
-      };
-
-      request.onsuccess = () => {
-        const database = request.result;
-        database.onversionchange = () => {
-          database.close();
-          databasePromise = undefined;
-        };
-        resolve(database);
-      };
-
-      request.onerror = () => {
-        databasePromise = undefined;
-        reject(request.error);
-      };
-    });
-  }
-
-  return databasePromise;
-}
-
 async function load(): Promise<unknown | null> {
-  const database = await openDatabase();
+  const database = await openProjectDatabase();
 
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(STORE_NAME, 'readonly');
+    const transaction = database.transaction(AUTOSAVE_STORE, 'readonly');
     const request = transaction
-      .objectStore(STORE_NAME)
+      .objectStore(AUTOSAVE_STORE)
       .get(CURRENT_PROJECT_KEY);
 
     request.onsuccess = () => resolve(request.result ?? null);
@@ -61,11 +26,11 @@ async function load(): Promise<unknown | null> {
 async function write(
   action: (store: IDBObjectStore) => IDBRequest
 ): Promise<void> {
-  const database = await openDatabase();
+  const database = await openProjectDatabase();
 
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(STORE_NAME, 'readwrite');
-    action(transaction.objectStore(STORE_NAME));
+    const transaction = database.transaction(AUTOSAVE_STORE, 'readwrite');
+    action(transaction.objectStore(AUTOSAVE_STORE));
 
     transaction.oncomplete = () => resolve();
     transaction.onerror = () => reject(transaction.error);

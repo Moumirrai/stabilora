@@ -7,6 +7,7 @@ import {
   MOMENT_UNITS,
   PRESSURE_UNITS,
 } from '../units/units';
+import { PNG_SIGNATURE, readPngData, writePngData } from '../utils/pngData';
 
 export const PROJECT_FORMAT = 'stabilora/project';
 export const PROJECT_VERSION = 1;
@@ -73,18 +74,53 @@ export function parseProject(value: unknown): Project {
   };
 }
 
-export function downloadProject(project: Project): void {
-  const blob = new Blob([JSON.stringify(project)], {
-    type: 'application/json',
-  });
-  const url = URL.createObjectURL(blob);
+export async function encodeProjectPng(
+  project: Project,
+  screenshot: Blob
+): Promise<Blob> {
+  const data = new TextEncoder().encode(JSON.stringify(project));
+  return writePngData(screenshot, data);
+}
+
+export function projectFileName(project: Pick<Project, 'name'>): string {
+  return `${project.name || 'Untitled'}.stabilora.png`;
+}
+
+export function isDefaultProjectName(name: string): boolean {
+  const trimmed = name.trim();
+  return trimmed.length === 0 || trimmed.toLowerCase() === 'untitled';
+}
+
+export function projectNameFromFileName(filename: string): string {
+  return filename.replace(/(?:\.stabilora)?\.png$/i, '').trim();
+}
+
+export function downloadPng(png: Blob, filename: string): void {
+  const url = URL.createObjectURL(png);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${project.name || 'Untitled'}.json`;
+  link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
 }
 
+async function isPngFile(file: Blob): Promise<boolean> {
+  const header = new Uint8Array(
+    await file.slice(0, PNG_SIGNATURE.length).arrayBuffer()
+  );
+  return (
+    header.length === PNG_SIGNATURE.length &&
+    PNG_SIGNATURE.every((byte, index) => header[index] === byte)
+  );
+}
+
 export async function loadProjectFile(file: File): Promise<Project> {
+  if (await isPngFile(file)) {
+    const data = await readPngData(file);
+    if (!data) {
+      throw new Error('PNG does not contain a Stabilora project');
+    }
+    return parseProject(JSON.parse(new TextDecoder().decode(data)));
+  }
   return parseProject(JSON.parse(await file.text()));
 }

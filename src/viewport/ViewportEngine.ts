@@ -1,9 +1,32 @@
-import { Application, Container, Ticker } from 'pixi.js';
+import { Application, Container, Rectangle, Ticker } from 'pixi.js';
 import { CameraController, type CameraConfig } from './CameraController';
 import { DotGridMesh } from './rendering/primitives/DotGridMesh';
 import type { CameraState } from './CameraController';
 import { ViewportUniforms } from './rendering/primitives/ViewportUniforms';
 import { EventEmitter } from '../utils/EventEmitter';
+
+export type ViewportCaptureBounds = {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+};
+
+export type ViewportCaptureInsets = {
+  top?: number;
+  right?: number;
+  bottom?: number;
+  left?: number;
+};
+
+export type ViewportCaptureOptions = {
+  size?: number;
+  insets?: ViewportCaptureInsets;
+  hidden?: Array<{ visible: boolean }>;
+};
+
+const CAPTURE_SIZE = 1024;
+const CAPTURE_SAFETY_PADDING = 20;
 
 export interface ViewportEngineOptions {
   camera?: CameraConfig;
@@ -140,6 +163,108 @@ export class ViewportEngine {
     requestAnimationFrame(() => {
       this.renderPending = false;
       if (!this.destroyed) this.render();
+    });
+  }
+
+  public async capturePng(
+    bounds: ViewportCaptureBounds,
+    options: ViewportCaptureOptions = {}
+  ): Promise<Blob> {
+    const size = options.size ?? CAPTURE_SIZE;
+    const top = options.insets?.top ?? 0;
+    const right = options.insets?.right ?? 0;
+    const bottom = options.insets?.bottom ?? 0;
+    const left = options.insets?.left ?? 0;
+    const contentWidth = Math.max(1, size - left - right);
+    const contentHeight = Math.max(1, size - top - bottom);
+    const width = Math.max(0, bounds.maxX - bounds.minX);
+    const height = Math.max(0, bounds.maxY - bounds.minY);
+    const span = Math.max(width, height, 1);
+    const availableWidth = Math.max(
+      1,
+      contentWidth - CAPTURE_SAFETY_PADDING * 2
+    );
+    const availableHeight = Math.max(
+      1,
+      contentHeight - CAPTURE_SAFETY_PADDING * 2
+    );
+    const scale = Math.min(availableWidth, availableHeight) / span;
+    const centerX = (bounds.minX + bounds.maxX) * 0.5;
+    const centerY = (bounds.minY + bounds.maxY) * 0.5;
+    const offsetX = left + contentWidth * 0.5 - centerX * scale;
+    const offsetY = top + contentHeight * 0.5 - centerY * scale;
+
+    const world = this.worldContainer;
+    const uniforms = this.camera.cameraUniforms.uniforms;
+    const viewportUniforms = this.viewportUniforms.uniforms;
+    const prevScaleX = world.scale.x;
+    const prevScaleY = world.scale.y;
+    const prevX = world.position.x;
+    const prevY = world.position.y;
+    const prevCameraScale = uniforms.uCameraScale as number;
+    const prevCameraPosition = [...(uniforms.uCameraPosition as number[])];
+    const prevResolution = viewportUniforms.uRes as number;
+    const prevGridVisible = this.grid.visible;
+    const prevScreenVisible = this.screenContainer.visible;
+    const hiddenObjects = options.hidden ?? [];
+    const prevHiddenVisibility = hiddenObjects.map(
+      (object) => [object, object.visible] as const
+    );
+
+    let source: HTMLCanvasElement;
+    try {
+      this.grid.visible = false;
+      this.screenContainer.visible = false;
+      for (const object of hiddenObjects) object.visible = false;
+      world.scale.set(scale, scale);
+      world.position.set(offsetX, offsetY);
+      uniforms.uCameraScale = scale;
+      uniforms.uCameraPosition = [offsetX, offsetY];
+      viewportUniforms.uRes = 1;
+      source = this.app.renderer.extract.canvas({
+        target: this.app.stage,
+        frame: new Rectangle(0, 0, size, size),
+        resolution: 1,
+      }) as HTMLCanvasElement;
+    } finally {
+      world.scale.set(prevScaleX, prevScaleY);
+      world.position.set(prevX, prevY);
+      uniforms.uCameraScale = prevCameraScale;
+      uniforms.uCameraPosition = prevCameraPosition;
+      viewportUniforms.uRes = prevResolution;
+      this.grid.visible = prevGridVisible;
+      this.screenContainer.visible = prevScreenVisible;
+      for (const [object, visible] of prevHiddenVisibility) {
+        object.visible = visible;
+      }
+    }
+
+    const doc = this.container.ownerDocument;
+    const canvas = doc.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not create screenshot canvas');
+
+    const view = doc.defaultView;
+    let background = view?.getComputedStyle(doc.body).backgroundColor;
+    if (!background || background === 'rgba(0, 0, 0, 0)') {
+      background =
+        view
+          ?.getComputedStyle(this.container)
+          .getPropertyValue('--background') ?? '';
+    }
+    if (background) {
+      context.fillStyle = background;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('Could not encode viewport screenshot'));
+      }, 'image/png');
     });
   }
 
