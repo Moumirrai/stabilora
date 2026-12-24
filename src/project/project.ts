@@ -1,7 +1,12 @@
 import type { ModelSnapshot } from '@stabilora/arcora';
 import type { Scene } from '../scene/Scene';
-import { type ProjectConfig, type UnitsConfig } from '../config/config';
-import { FORCE_UNITS, LENGTH_UNITS, MOMENT_UNITS } from '../units/units';
+import type { ProjectConfig, UnitsConfig } from '../config/config';
+import {
+  FORCE_UNITS,
+  LENGTH_UNITS,
+  MOMENT_UNITS,
+  PRESSURE_UNITS,
+} from '../units/units';
 
 export const PROJECT_FORMAT = 'stabilora/project';
 export const PROJECT_VERSION = 1;
@@ -48,7 +53,8 @@ export function parseProject(value: unknown): Project {
     !units ||
     !Object.hasOwn(LENGTH_UNITS, units.length) ||
     !Object.hasOwn(FORCE_UNITS, units.force) ||
-    !Object.hasOwn(MOMENT_UNITS, units.moment)
+    !Object.hasOwn(MOMENT_UNITS, units.moment) ||
+    !Object.hasOwn(PRESSURE_UNITS, units.pressure)
   ) {
     throw new Error('Project has invalid units');
   }

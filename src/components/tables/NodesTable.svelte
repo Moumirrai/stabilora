@@ -10,10 +10,7 @@
   import NodeCellEditor from './NodeCellEditor.svelte';
   import { stepCell } from './selection';
   import type { Node } from '@stabilora/arcora';
-
-  interface NodeColumn extends TableColumn {
-    precision?: number;
-  }
+  import { units } from '../../units/conversion.svelte';
 
   const nodeIds = $derived.by(() => {
     void sceneStore.version(['node']);
@@ -33,29 +30,26 @@
     return app.scene?.model.nodes.get(nodeIds[index]);
   }
 
-  function numCol(
-    label: string,
-    pick: (n: Node) => number,
-    precision = 4
-  ): NodeColumn {
+  function numCol(label: string, pick: (n: Node) => number): TableColumn {
     return {
       label,
       width: '130px',
       align: 'right',
-      precision,
       get: (i) => {
         const n = nodeAt(i);
-        return n ? pick(n).toFixed(precision) : '';
+        return n
+          ? units.length.toDisplay(pick(n)).toFixed(units.precision)
+          : '';
       },
       // Copy the raw value, not the rounded display text.
       copy: (i) => {
         const n = nodeAt(i);
-        return n ? String(pick(n)) : '';
+        return n ? String(units.length.toDisplay(pick(n), false)) : '';
       },
     };
   }
 
-  const COLUMNS: NodeColumn[] = [
+  const COLUMNS: TableColumn[] = [
     {
       label: 'Name',
       get: (i) => nodeAt(i)?.name ?? '',
@@ -212,7 +206,7 @@
             <NodeCellEditor
               {id}
               col={j}
-              precision={COLUMNS[j]?.precision ?? 2}
+              precision={units.precision}
               initial={editing?.seed}
               selectAll={editing?.select ?? true}
               caretMode={editing?.edit ?? false}

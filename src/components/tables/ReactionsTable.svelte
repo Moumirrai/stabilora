@@ -6,6 +6,13 @@
     sceneStore,
   } from '../../app/SceneStore.svelte';
   import VirtualTable, { type TableColumn } from './VirtualTable.svelte';
+  import { units } from '../../units/conversion.svelte';
+
+  function displayedReaction(r: { value: number; dof: Dof }, round = true) {
+    return r.dof === Dof.Ry
+      ? units.moment.toDisplay(r.value, round)
+      : units.force.toDisplay(r.value, round);
+  }
 
   function reactionAt(index: number) {
     return app.scene?.reactions[index];
@@ -42,12 +49,12 @@
       align: 'right',
       get: (i) => {
         const r = reactionAt(i);
-        return r ? r.value.toFixed(1) : '';
+        return r ? displayedReaction(r).toFixed(units.precision) : '';
       },
       // Copy the full-precision value, not the rounded display text.
       copy: (i) => {
         const r = reactionAt(i);
-        return r ? String(r.value) : '';
+        return r ? String(displayedReaction(r, false)) : '';
       },
     },
   ];

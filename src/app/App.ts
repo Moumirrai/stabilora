@@ -1,9 +1,17 @@
 import type { Scene } from '../scene/Scene';
 import type { CurrentProject } from '../project/CurrentProject.svelte';
+import { activeProject } from './activeProject.svelte';
 import { sceneStore } from './SceneStore.svelte';
 
 class App {
-  project: CurrentProject | null = null;
+  get project(): CurrentProject | null {
+    return activeProject.project;
+  }
+
+  set project(project: CurrentProject | null) {
+    activeProject.project = project;
+  }
+
   #detachStore: (() => void) | undefined;
 
   get scene(): Scene | null {

@@ -10,6 +10,7 @@ import {
   DEFAULT_REACTION_SIZE,
 } from '../viewport/rendering/primitives/reactionStyle';
 import type { ReactionDatum } from './supports/collectReactions';
+import { units } from '../units/conversion.svelte';
 
 export const REACTION_LABEL_CHANNEL = 2;
 
@@ -17,14 +18,12 @@ const SQRT1_2 = Math.SQRT1_2;
 const LABEL_MARGIN_PX = 10;
 
 function formatReaction(value: number, dof: Dof): string {
-  const a = Math.abs(value);
   if (dof === Dof.Ry) {
-    if (a >= 1000) return `${(a / 1000).toFixed(1)} kNm`;
-    return `${a.toFixed(1)} Nm`;
+    const v = units.moment.toDisplay(value);
+    return `${v.toFixed(units.precision)} ${units.moment.unit}`;
   }
-  if (a >= 1000) return `${(a / 1000).toFixed(1)} kN`;
-  if (a >= 10) return `${a.toFixed(0)} N`;
-  return `${a.toFixed(1)} N`;
+  const v = units.force.toDisplay(value);
+  return `${v.toFixed(units.precision)} ${units.force.unit}`;
 }
 
 export class ReactionLabels {
@@ -43,6 +42,7 @@ export class ReactionLabels {
   private disposed = false;
   private dirty = true;
   private lastScale = -1;
+  private lastUnitsKey = '';
 
   constructor(labels: LabelLayer, viewport: ViewportEngine) {
     this.labels = labels;
@@ -83,11 +83,18 @@ export class ReactionLabels {
   private push(): void {
     if (this.disposed) return;
     const scale = this.viewport.camera.getState().scale || 1;
-    if (!this.dirty && scale === this.lastScale) return;
+    const unitsKey = `${units.force.unit}:${units.moment.unit}:${units.precision}`;
+    if (
+      !this.dirty &&
+      scale === this.lastScale &&
+      unitsKey === this.lastUnitsKey
+    )
+      return;
     if (this.data.length === 0) {
       this.flushEmpty();
       this.dirty = false;
       this.lastScale = scale;
+      this.lastUnitsKey = unitsKey;
       return;
     }
     const marginWorld = LABEL_MARGIN_PX / scale;
@@ -128,6 +135,7 @@ export class ReactionLabels {
     this.streamActive = true;
     this.dirty = false;
     this.lastScale = scale;
+    this.lastUnitsKey = unitsKey;
   }
 
   dispose(): void {

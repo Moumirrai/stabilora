@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { Transaction, UpdateNodeOperation } from '@stabilora/arcora';
   import { app } from '../../app/App';
+  import { units } from '../../units/conversion.svelte';
 
   let {
     id,
@@ -31,6 +32,11 @@
 
   let draft = $state('');
   let editorRef: HTMLDivElement | undefined = $state();
+  let initialDisplay: string | null = null;
+
+  function isDirty(): boolean {
+    return initialDisplay === null || draft !== initialDisplay;
+  }
 
   function commitValue(ids: readonly string[]) {
     const scene = app.scene;
@@ -39,7 +45,7 @@
     if (col !== 0) {
       const v = parseFloat(draft);
       if (!Number.isFinite(v)) return;
-      parsed = v;
+      parsed = units.length.toSI(v);
     }
     const txn = new Transaction(
       col === 0
@@ -71,7 +77,7 @@
   }
 
   function commitIfDirty() {
-    commitValue([id]);
+    if (isDirty()) commitValue([id]);
   }
 
   // Ctrl+Enter: apply the drafted value to every node in the range slice.
@@ -80,7 +86,7 @@
       finish(true);
       return;
     }
-    commitValue(fillIds);
+    if (isDirty()) commitValue(fillIds);
     ondone(true);
   }
 
@@ -131,7 +137,10 @@
       initial ??
       (col === 0
         ? (n?.name ?? '')
-        : (col === 1 ? (n?.pos.x ?? 0) : (n?.pos.z ?? 0)).toFixed(precision));
+        : units.length
+            .toDisplay(col === 1 ? (n?.pos.x ?? 0) : (n?.pos.z ?? 0))
+            .toFixed(precision));
+    initialDisplay = initial === undefined ? draft : null;
     if (editorRef) editorRef.textContent = draft;
     onflush(() => commitIfDirty());
     tick().then(() => {

@@ -2,20 +2,24 @@ import {
   FORCE_UNITS,
   LENGTH_UNITS,
   MOMENT_UNITS,
+  PRESSURE_UNITS,
   type ForceUnit,
   type LengthUnit,
   type MomentUnit,
+  type PressureUnit,
 } from '../units/units';
 
 export interface UnitsConfig {
   length: LengthUnit;
   force: ForceUnit;
   moment: MomentUnit;
+  pressure: PressureUnit;
 }
 
 export interface AppConfig {
   version: 1;
   newProjectUnits: UnitsConfig;
+  precision: number;
 }
 
 export interface ProjectConfig {
@@ -30,11 +34,15 @@ export const DEFAULT_UNITS: UnitsConfig = {
   length: 'm',
   force: 'kN',
   moment: 'kNm',
+  pressure: 'MPa',
 };
+
+export const DEFAULT_PRECISION = 3;
 
 export const DEFAULT_APP_CONFIG = {
   version: 1,
   newProjectUnits: DEFAULT_UNITS,
+  precision: DEFAULT_PRECISION,
 } satisfies AppConfig;
 
 export function createProjectConfig(
@@ -69,7 +77,14 @@ export function mergeUnits(value: unknown): UnitsConfig {
     length: unitKey(saved.length, LENGTH_UNITS, DEFAULT_UNITS.length),
     force: unitKey(saved.force, FORCE_UNITS, DEFAULT_UNITS.force),
     moment: unitKey(saved.moment, MOMENT_UNITS, DEFAULT_UNITS.moment),
+    pressure: unitKey(saved.pressure, PRESSURE_UNITS, DEFAULT_UNITS.pressure),
   };
+}
+
+function mergePrecision(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.min(10, Math.round(value)))
+    : DEFAULT_PRECISION;
 }
 
 export function mergeAppConfig(value: unknown): AppConfig {
@@ -77,5 +92,6 @@ export function mergeAppConfig(value: unknown): AppConfig {
   return {
     version: 1,
     newProjectUnits: mergeUnits(saved.newProjectUnits),
+    precision: mergePrecision(saved.precision),
   };
 }
