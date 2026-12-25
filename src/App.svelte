@@ -7,6 +7,9 @@
   import * as Tooltip from '$lib/components/ui/tooltip';
   import { Toaster } from '$lib/components/ui/sonner';
   import { initAppConfigPersistence } from './config/config.svelte';
+  import { app } from './app/App';
+  import { commands } from './app/commands';
+  import { HotkeyManager } from './commands/HotkeyManager';
 
   const routes = { '/': LandingPage, '/app': AppPage };
 
@@ -27,7 +30,21 @@
     left: TOAST_MOBILE_SIDE_OFFSET,
   };
 
-  onMount(() => initAppConfigPersistence());
+  onMount(() => {
+    const stopConfig = initAppConfigPersistence();
+    const hotkeys = new HotkeyManager(commands);
+    const stopPanHold = hotkeys.registerHold({
+      shortcut: 'Space',
+      onPress: () => app.scene?.viewport.setSpacePan(true),
+      onRelease: () => app.scene?.viewport.setSpacePan(false),
+    });
+    const stopHotkeys = hotkeys.attach();
+    return () => {
+      stopPanHold();
+      stopHotkeys();
+      stopConfig();
+    };
+  });
 </script>
 
 <!-- <Router {routes} /> -->

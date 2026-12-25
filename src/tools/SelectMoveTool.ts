@@ -1,11 +1,14 @@
 import type { Node } from '@stabilora/arcora';
 import { Transaction, UpdateNodeOperation } from '@stabilora/arcora';
+import { MousePointer } from '@lucide/svelte';
+import { CommandId } from '../commands/commandIds';
 import { SpatialItemType } from '../spatial/ISpatialItem';
 import type { HitResult } from '../spatial/hitTest';
 import type { Scene } from '../scene/Scene';
 import type { ViewportPointerEvent } from '../viewport/ViewportEngine';
 import {
   BaseTool,
+  ToolStatus,
   type ToolContext,
   type ToolDragEvent,
   type ToolPointerEvent,
@@ -23,11 +26,17 @@ export class SelectMoveTool extends BaseTool {
   private drag: Drag | null = null;
 
   constructor() {
-    super(SelectMoveTool.ID, 'Select / Move');
+    super({
+      id: SelectMoveTool.ID,
+      commandId: CommandId.ToolSelectMove,
+      label: 'Select / Move',
+      shortcut: 'V',
+      icon: MousePointer,
+    });
   }
 
   onActivate(ctx: ToolContext): void {
-    ctx.scene.viewport.setCursor('');
+    this.reset(ctx);
   }
 
   onPointerMove({ hit }: ToolPointerEvent, ctx: ToolContext): void {
@@ -60,6 +69,7 @@ export class SelectMoveTool extends BaseTool {
       startPos: { x: node.pos.x, z: node.pos.z },
       position: null,
     };
+    ctx.setStatus(ToolStatus.Busy);
     scene.viewport.setCursor('grabbing');
     this.move(scene, origin, e);
   }
@@ -74,6 +84,7 @@ export class SelectMoveTool extends BaseTool {
     this.drag = null;
     const { scene } = ctx;
     if (!drag?.position) {
+      ctx.setStatus(ToolStatus.Idle);
       scene.viewport.setCursor(
         hit?.type === SpatialItemType.Node ? 'move' : ''
       );
@@ -81,18 +92,28 @@ export class SelectMoveTool extends BaseTool {
     }
     this.applyMove(scene, drag.nodeId, drag.startPos); // restore so commit snapshots the true original
     this.commitMove(scene, drag.nodeId, drag.position);
+    ctx.setStatus(ToolStatus.Idle);
     scene.viewport.setCursor(hit?.type === SpatialItemType.Node ? 'move' : '');
   }
 
   onPointerCancel(_e: ViewportPointerEvent, ctx: ToolContext): void {
-    this.cancel(ctx);
+    this.reset(ctx);
   }
 
-  cancel(ctx: ToolContext): void {
+  onEscape(ctx: ToolContext): boolean {
+    if (!this.drag) return false;
+    this.reset(ctx);
+    return true;
+  }
+
+  reset(ctx: ToolContext): void {
     const drag = this.drag;
     this.drag = null;
-    if (drag?.position) this.applyMove(ctx.scene, drag.nodeId, drag.startPos); // undo history untouched
+    if (drag?.position) {
+      this.applyMove(ctx.scene, drag.nodeId, drag.startPos); // undo history untouched
+    }
     ctx.scene.viewport.setCursor('');
+    super.reset(ctx);
   }
 
   private move(

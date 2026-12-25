@@ -1,7 +1,8 @@
 <script lang="ts">
   import * as ContextMenu from '$lib/components/ui/context-menu';
-  import { app } from '../app/App';
-  import { sceneStore } from '../app/SceneStore.svelte';
+  import { commands } from '../app/commands';
+  import { CommandId } from '../commands/commandIds';
+  import { formatShortcut } from '../commands/shortcuts';
 
   let { children } = $props();
 </script>
@@ -12,22 +13,25 @@
   </ContextMenu.Trigger>
 
   <ContextMenu.Content class="w-52">
-    <ContextMenu.Item onclick={() => app.scene?.fitInView()}>
+    <ContextMenu.Item
+      disabled={!commands.isEnabled(CommandId.ViewFitInView)}
+      onclick={() => commands.run(CommandId.ViewFitInView)}
+    >
       Fit in View
     </ContextMenu.Item>
     <ContextMenu.Item
-      disabled={!sceneStore.canUndo}
-      onclick={() => app.scene?.undo()}
+      disabled={!commands.isEnabled(CommandId.EditUndo)}
+      onclick={() => commands.run(CommandId.EditUndo)}
     >
       Undo
-      <ContextMenu.Shortcut>Ctrl + Z</ContextMenu.Shortcut>
+      <ContextMenu.Shortcut>{formatShortcut('Ctrl+Z')}</ContextMenu.Shortcut>
     </ContextMenu.Item>
     <ContextMenu.Item
-      disabled={!sceneStore.canRedo}
-      onclick={() => app.scene?.redo()}
+      disabled={!commands.isEnabled(CommandId.EditRedo)}
+      onclick={() => commands.run(CommandId.EditRedo)}
     >
       Redo
-      <ContextMenu.Shortcut>Ctrl + Y</ContextMenu.Shortcut>
+      <ContextMenu.Shortcut>{formatShortcut('Ctrl+Y')}</ContextMenu.Shortcut>
     </ContextMenu.Item>
     <!--
     <ContextMenu.Sub>

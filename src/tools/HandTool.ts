@@ -1,3 +1,5 @@
+import { Hand } from '@lucide/svelte';
+import { CommandId } from '../commands/commandIds';
 import type { ViewportPointerEvent } from '../viewport/ViewportEngine';
 import { BaseTool, type ToolContext, type ToolDragEvent } from './Tool';
 
@@ -7,11 +9,17 @@ export class HandTool extends BaseTool {
   private last: { x: number; y: number } | null = null;
 
   constructor() {
-    super(HandTool.ID, 'Hand');
+    super({
+      id: HandTool.ID,
+      commandId: CommandId.ToolHand,
+      label: 'Hand',
+      shortcut: 'H',
+      icon: Hand,
+    });
   }
 
   onActivate(ctx: ToolContext): void {
-    this.setIdle(ctx);
+    this.reset(ctx);
   }
 
   onDragStart({ button, event: e }: ToolDragEvent, ctx: ToolContext): void {
@@ -31,21 +39,23 @@ export class HandTool extends BaseTool {
   }
 
   onDragEnd(_e: ToolDragEvent, ctx: ToolContext): void {
-    this.last = null;
-    this.setIdle(ctx);
+    this.reset(ctx);
   }
 
   onPointerCancel(_e: ViewportPointerEvent, ctx: ToolContext): void {
-    this.cancel(ctx);
+    this.reset(ctx);
   }
 
-  cancel(ctx: ToolContext): void {
+  onEscape(ctx: ToolContext): boolean {
+    if (!this.last) return false;
+    this.reset(ctx);
+    return true;
+  }
+
+  reset(ctx: ToolContext): void {
     this.last = null;
-    this.setIdle(ctx);
-  }
-
-  private setIdle(ctx: ToolContext): void {
     ctx.scene.viewport.setCursor('grab');
+    super.reset(ctx);
   }
 
   private modified(e: ViewportPointerEvent): boolean {

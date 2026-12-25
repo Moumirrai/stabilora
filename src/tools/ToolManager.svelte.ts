@@ -1,33 +1,31 @@
 import type { Scene } from '../scene/Scene';
 import type { ViewportEngine } from '../viewport/ViewportEngine';
 import type { InteractionController } from '../scene/InteractionController';
-import { EventEmitter } from '../utils/EventEmitter';
-import type { Tool, ToolContext } from './Tool';
-import { SelectMoveTool } from './SelectMoveTool';
+import { ToolStatus, type Tool, type ToolContext } from './Tool';
 
 export class ToolManager {
-  private viewport: ViewportEngine;
   private ctx: ToolContext;
   private tools = new Map<string, Tool>();
   private unsubs: Array<() => void> = [];
-  private emitter = new EventEmitter<void>();
+  private revision = $state(0);
 
-  readonly onChanged = this.emitter;
-
-  activeToolId: string | null = null;
-  private readonly defaultId = SelectMoveTool.ID;
+  activeToolId = $state<string | null>(null);
+  status = $state<ToolStatus>(ToolStatus.Idle);
 
   constructor(
     scene: Scene,
-    viewport: ViewportEngine,
-    controller: InteractionController
+    private readonly viewport: ViewportEngine,
+    controller: InteractionController,
+    private readonly defaultToolId: string
   ) {
-    this.viewport = viewport;
-    this.ctx = { scene };
+    this.ctx = {
+      scene,
+      setStatus: (status) => {
+        this.status = status;
+      },
+    };
 
-    window.addEventListener('keydown', this.onKeyDown);
     this.unsubs.push(
-      () => window.removeEventListener('keydown', this.onKeyDown),
       controller.onPointerMove.subscribe((e) =>
         this.active?.onPointerMove(e, this.ctx)
       ),
@@ -59,12 +57,16 @@ export class ToolManager {
       controller.onDragEnd.subscribe((e) =>
         this.active?.onDragEnd(e, this.ctx)
       ),
-      controller.onPointerCancel.subscribe((e) => {
-        this.active?.onPointerCancel(e, this.ctx);
-      }),
+      controller.onPointerCancel.subscribe((e) =>
+        this.active?.onPointerCancel(e, this.ctx)
+      ),
       scene.selection.onChange(() => this.refresh()),
       scene.repository.onChange(() => this.refresh())
     );
+  }
+
+  get busy(): boolean {
+    return this.status !== ToolStatus.Idle;
   }
 
   get active(): Tool | undefined {
@@ -73,64 +75,77 @@ export class ToolManager {
         ? this.tools.get(this.activeToolId)
         : undefined;
     if (tool && tool.enabled) return tool;
-    // Fall back to the default tool
-    const fallback = this.tools.get(this.defaultId);
+    const fallback = this.tools.get(this.defaultToolId);
     return fallback && fallback.enabled ? fallback : undefined;
   }
 
   get all(): Tool[] {
+    this.revision;
     return [...this.tools.values()];
+  }
+
+  isToolEnabled(id: string): boolean {
+    this.revision;
+    const tool = this.tools.get(id);
+    return Boolean(tool?.enabled);
   }
 
   register(tool: Tool): void {
     this.tools.set(tool.id, tool);
     tool.updateEnabled(this.ctx);
-    this.emitter.emit();
+    if (
+      this.activeToolId === null &&
+      tool.id === this.defaultToolId &&
+      tool.enabled
+    ) {
+      this.activeToolId = tool.id;
+      this.active?.onActivate(this.ctx);
+    }
+    this.revision++;
   }
 
   setActive(id: string): boolean {
     const tool = this.tools.get(id);
     if (!tool || !tool.enabled) return false;
     if (this.activeToolId !== id) {
-      this.active?.onDeactivate();
+      this.active?.onDeactivate(this.ctx);
       this.activeToolId = id;
-      // we reset cursor so we don't accidentally inherit some stale state
-      this.viewport.setCursor('');
       this.active?.onActivate(this.ctx);
-      this.emitter.emit();
+      this.revision++;
     }
     return true;
+  }
+
+  /** Cancel one pending interaction step; when idle return to the default tool. */
+  escape(): void {
+    if (this.active?.onEscape(this.ctx)) return;
+    this.setActive(this.defaultToolId);
   }
 
   setEnabled(id: string, enabled: boolean): void {
     const tool = this.tools.get(id);
     if (!tool || tool.enabled === enabled) return;
     tool.enabled = enabled;
-    this.emitter.emit();
+    this.revision++;
   }
 
   refresh(): void {
     const before = this.stateKey();
     for (const tool of this.tools.values()) tool.updateEnabled(this.ctx);
-    if (this.stateKey() !== before) this.emitter.emit();
-  }
-
-  private stateKey(): string {
-    return `${this.activeToolId}|${[...this.tools.values()].map((t) => (t.enabled ? 1 : 0)).join('')}`;
+    if (this.stateKey() !== before) this.revision++;
   }
 
   destroy(): void {
     for (const unsub of this.unsubs) unsub();
     this.unsubs = [];
-    this.active?.onDeactivate();
+    this.active?.onDeactivate(this.ctx);
     this.tools.clear();
     this.activeToolId = null;
+    this.status = ToolStatus.Idle;
     this.viewport.setCursor('');
   }
 
-  private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape' || e.defaultPrevented) return; // other inputs consume their own Esc
-    this.active?.cancel(this.ctx);
-    this.setActive(this.defaultId);
-  };
+  private stateKey(): string {
+    return `${this.activeToolId}|${[...this.tools.values()].map((t) => (t.enabled ? 1 : 0)).join('')}`;
+  }
 }

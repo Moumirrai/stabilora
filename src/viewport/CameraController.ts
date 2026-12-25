@@ -36,9 +36,11 @@ export class CameraController {
 
   public config: Required<CameraConfig>;
 
-  private isPanning = false;
-  private lastPanPosition = { x: 0, y: 0 };
+  private panSource: 'middle' | 'space' | null = null;
+  private spacePanActive = false;
+  private lastPointerPosition = { x: 0, y: 0 };
   private prevCursor: string | null = null;
+  private cursorCaptured = false;
   private lerpFactor = 0.4; // smoothing factor for zoom
 
   private animationFrameId: number | null = null;
@@ -90,9 +92,29 @@ export class CameraController {
     };
   }
 
+  /** True while middle-mouse or Space panning owns pointer input. */
+  public get blocksToolInput(): boolean {
+    return this.spacePanActive || this.panSource !== null;
+  }
+
+  public setSpacePan(active: boolean): void {
+    if (!this.config.panEnabled || this.spacePanActive === active) return;
+    this.spacePanActive = active;
+    if (active) {
+      this.captureCursor();
+    } else if (this.panSource === 'space') {
+      this.panSource = null;
+    }
+    this.updateCursor();
+  }
+
   private setupEvents(): void {
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
     this.canvas.addEventListener('wheel', this.handleWheel, { passive: false });
+    // Capture move so pan state is updated before canvas handlers see the event.
+    window.addEventListener('pointermove', this.handlePointerMove, true);
+    window.addEventListener('pointerup', this.handlePointerUp);
+    window.addEventListener('pointercancel', this.handlePointerCancel);
   }
 
   public destroy(): void {
@@ -102,17 +124,51 @@ export class CameraController {
     }
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
     this.canvas.removeEventListener('wheel', this.handleWheel);
-    if (this.isPanning) {
-      window.removeEventListener(
-        'pointermove',
-        this.handlePointerMove as EventListener
-      );
-      window.removeEventListener(
-        'pointerup',
-        this.handlePointerUp as EventListener
-      );
-      this.isPanning = false;
+    window.removeEventListener('pointermove', this.handlePointerMove, true);
+    window.removeEventListener('pointerup', this.handlePointerUp);
+    window.removeEventListener('pointercancel', this.handlePointerCancel);
+    this.spacePanActive = false;
+    this.panSource = null;
+    this.updateCursor();
+  }
+
+  public setBaseCursor(cursor: string): void {
+    if (this.cursorCaptured) {
+      this.prevCursor = cursor;
+      return;
     }
+    if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor;
+  }
+
+  private captureCursor(): void {
+    if (this.cursorCaptured) return;
+    this.prevCursor = this.canvas.style.cursor || null;
+    this.cursorCaptured = true;
+  }
+
+  private updateCursor(): void {
+    if (this.panSource !== null) {
+      this.canvas.style.cursor = 'grabbing';
+    } else if (this.spacePanActive) {
+      this.canvas.style.cursor = 'grab';
+    } else if (this.cursorCaptured) {
+      this.canvas.style.cursor = this.prevCursor ?? '';
+      this.prevCursor = null;
+      this.cursorCaptured = false;
+    }
+  }
+
+  private beginPan(source: 'middle' | 'space'): void {
+    if (this.panSource !== null) return;
+    this.captureCursor();
+    this.panSource = source;
+    this.updateCursor();
+  }
+
+  private endPan(): void {
+    if (this.panSource === null) return;
+    this.panSource = null;
+    this.updateCursor();
   }
 
   private update = (): void => {
@@ -165,59 +221,45 @@ export class CameraController {
   };
 
   public handlePointerDown = (e: PointerEvent): void => {
-    if (this.config.panEnabled && e.button === 1) {
+    this.lastPointerPosition = { x: e.clientX, y: e.clientY };
+    if (!this.config.panEnabled) return;
+
+    if (e.button === 1) {
       e.preventDefault();
-      this.isPanning = true;
-      this.lastPanPosition = { x: e.clientX, y: e.clientY };
-      this.prevCursor = this.canvas.style.cursor || null;
-      this.canvas.style.cursor = 'grabbing';
-      window.addEventListener(
-        'pointermove',
-        this.handlePointerMove as EventListener
-      );
-      window.addEventListener(
-        'pointerup',
-        this.handlePointerUp as EventListener
-      );
+      this.beginPan('middle');
+    } else if (e.button === 0 && this.spacePanActive) {
+      e.preventDefault();
+      this.beginPan('space');
     }
   };
 
   private handlePointerMove = (e: PointerEvent): void => {
-    if (this.isPanning) {
-      const dx = e.clientX - this.lastPanPosition.x;
-      const dy = e.clientY - this.lastPanPosition.y;
+    const dx = e.clientX - this.lastPointerPosition.x;
+    const dy = e.clientY - this.lastPointerPosition.y;
+    this.lastPointerPosition = { x: e.clientX, y: e.clientY };
 
-      this.targetPosition.x += dx;
-      this.targetPosition.y += dy;
-
-      // apply immediately for responsive panning (bypasses lerp delay for panning)
-      this.worldContainer.position.x += dx;
-      this.worldContainer.position.y += dy;
-
-      this.cameraUniforms.uniforms.uCameraPosition = [
-        this.targetPosition.x,
-        this.targetPosition.y,
-      ];
-
-      this.lastPanPosition = { x: e.clientX, y: e.clientY };
-      this.onUpdate.emit(this.getState());
+    if (this.panSource === null) {
+      if (!this.spacePanActive || (e.buttons & 1) === 0) return;
+      this.beginPan('space');
     }
+    if (this.panSource === 'space' && (e.buttons & 1) === 0) {
+      this.endPan();
+      return;
+    }
+    if (dx !== 0 || dy !== 0) this.panBy(dx, dy, true);
   };
 
   private handlePointerUp = (e: PointerEvent): void => {
-    if (this.isPanning && e.button === 1) {
-      this.isPanning = false;
-      this.canvas.style.cursor = this.prevCursor ?? '';
-      this.prevCursor = null;
-      window.removeEventListener(
-        'pointermove',
-        this.handlePointerMove as EventListener
-      );
-      window.removeEventListener(
-        'pointerup',
-        this.handlePointerUp as EventListener
-      );
+    if (
+      (this.panSource === 'middle' && e.button === 1) ||
+      (this.panSource === 'space' && e.button === 0)
+    ) {
+      this.endPan();
     }
+  };
+
+  private handlePointerCancel = (): void => {
+    this.endPan();
   };
 
   public handleWheel = (e: WheelEvent): void => {

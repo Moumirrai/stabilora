@@ -22,7 +22,7 @@ import { NodeLabels } from './NodeLabels';
 import { REACTION_LABEL_CHANNEL, ReactionLabels } from './ReactionLabels';
 import { SelectionController } from './SelectionController';
 import { InteractionController } from './InteractionController';
-import { ToolManager } from '../tools/ToolManager';
+import { ToolManager } from '../tools/ToolManager.svelte';
 import { SelectMoveTool } from '../tools/SelectMoveTool';
 import { HandTool } from '../tools/HandTool';
 import { collectSupportInstances } from './supports/collectSupports';
@@ -133,10 +133,14 @@ export class Scene {
     this.unsubSelection = this.selection.onChange(() => this.renderSelection());
 
     this.interaction = new InteractionController(this, viewport);
-    this.tools = new ToolManager(this, viewport, this.interaction);
+    this.tools = new ToolManager(
+      this,
+      viewport,
+      this.interaction,
+      SelectMoveTool.ID
+    );
     this.tools.register(new SelectMoveTool());
     this.tools.register(new HandTool());
-    this.tools.setActive(SelectMoveTool.ID);
     this.interaction.onMiddleDoubleClick.subscribe(() => this.fitInView());
   }
 

@@ -70,16 +70,6 @@
     scene.renderSync();
   }
 
-  function slv() {
-    const currentTime = performance.now();
-    const scene = app.scene;
-    if (!scene) return;
-    const res = scene.solve();
-    const elapsedTime = performance.now() - currentTime;
-    console.log('Solver result:', res);
-    console.log(`Solver took ${elapsedTime.toFixed(2)} ms`);
-  }
-
   function randomNumber(): number {
     return Math.floor((Math.random() - 0.5) * 5_000);
   }
@@ -140,9 +130,6 @@
       </Button>
       <Button variant="outline" class="w-full" onclick={() => deleteSelected()}>
         Delete selected
-      </Button>
-      <Button variant="outline" class="w-full" onclick={() => slv()}>
-        Solve
       </Button>
 
       <div class="space-y-2 pt-2">

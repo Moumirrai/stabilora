@@ -57,9 +57,17 @@ export class InteractionController {
       this.onPointerCancel.emit(e);
       return;
     }
+
+    const blocked = this.viewport.camera.blocksToolInput;
     if (e.type === 'pointerleave') {
+      if (blocked) return;
       this.onPointerLeave.emit(e);
       return;
+    }
+    if (blocked) {
+      if (e.type === 'pointermove') return;
+      // Allow middle-button down through for double-click fit-in-view.
+      if (e.type === 'pointerdown' && e.button !== 1) return;
     }
 
     switch (e.type) {
@@ -113,14 +121,16 @@ export class InteractionController {
 
   private handleUp(e: ViewportPointerEvent): void {
     if (e.button === 1) return; // middle is canvas-only
-    this.up(e).emit(this.withHit(e));
     const press = this.press;
     if (!press || press.button !== e.button) return;
+    const blocked = this.viewport.camera.blocksToolInput;
     this.press = null;
+    this.up(e).emit(this.withHit(e));
     if (press.dragging) {
       this.onDragEnd.emit(this.dragEvent(e, press));
       return;
     }
+    if (blocked) return;
     if (performance.now() - press.time > CLICK_MAX_MS) return;
     if (
       Math.hypot(e.screen.x - press.screen.x, e.screen.y - press.screen.y) >

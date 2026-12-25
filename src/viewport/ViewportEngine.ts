@@ -418,10 +418,12 @@ export class ViewportEngine {
     };
   }
 
+  public setSpacePan(active: boolean): void {
+    this.camera.setSpacePan(active);
+  }
+
   public setCursor(style: string | null): void {
-    const canvas = this.app.canvas as HTMLCanvasElement | undefined;
-    const next = style ?? '';
-    if (canvas && canvas.style.cursor !== next) canvas.style.cursor = next;
+    this.camera.setBaseCursor(style ?? '');
   }
 
   public destroy(): void {

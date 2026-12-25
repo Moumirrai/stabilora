@@ -2,88 +2,24 @@
   import PixiViewportComponent from './PixiViewportComponent.svelte';
   import { Button } from '$lib/components/ui/button';
   import * as Card from '$lib/components/ui/card/index.js';
-  import {
-    Plus,
-    Square,
-    Trash2,
-    Triangle,
-    Dot,
-    Minus,
-    Hand,
-  } from '@lucide/svelte';
   import ContextMenu from './ContextMenu.svelte';
   import type { ViewportEngine } from '../viewport/ViewportEngine';
   import { Scene } from '../scene/Scene';
-  import { SelectMoveTool } from '../tools/SelectMoveTool';
-  import { HandTool } from '../tools/HandTool';
   import { app } from '../app/App';
   import { CurrentProject } from '../project/CurrentProject.svelte';
   import { buildFrame } from '../utils/DemoFrame';
+  import { commands, registerToolCommands } from '../app/commands';
+  import { formatShortcut } from '../commands/shortcuts';
 
-  let toolbarItems = $state([
-    {
-      icon: Dot,
-      toolId: SelectMoveTool.ID as string | null,
-      action: null as (() => void) | null,
-      active: true,
-    },
-    {
-      icon: Hand,
-      toolId: HandTool.ID as string | null,
-      action: null,
-      active: false,
-    },
-    {
-      icon: Minus,
-      toolId: null,
-      action: () => console.log('Remove Node'),
-      active: false,
-    },
-    {
-      icon: Triangle,
-      toolId: null,
-      action: () => console.log('Add Shape'),
-      active: false,
-    },
-    {
-      icon: Plus,
-      toolId: null,
-      action: () => console.log('Add Node'),
-      active: false,
-    },
-    {
-      icon: Square,
-      toolId: null,
-      action: () => console.log('Add Element'),
-      active: false,
-    },
-    {
-      icon: Trash2,
-      toolId: null,
-      action: () => console.log('Remove'),
-      active: false,
-    },
-  ]);
+  let scene = $derived(app.scene);
+  let toolbarTools = $derived(scene?.tools.all ?? []);
+  let activeToolId = $derived(scene?.tools.activeToolId ?? null);
 
-  function syncToolbar() {
-    const active = app.scene?.tools.activeToolId;
-    toolbarItems.forEach((item) => {
-      if (item.toolId !== null) item.active = item.toolId === active;
-    });
-    toolbarItems = [...toolbarItems];
-  }
-
-  function toggleActive(index: number) {
-    const item = toolbarItems[index];
-    if (item.toolId !== null)
-      app.scene?.tools.setActive(item.toolId); // highlight follows tools.onChanged
-    else {
-      toolbarItems.forEach((entry, i) => {
-        entry.active = i === index;
-      });
-      toolbarItems = [...toolbarItems];
-    }
-    item.action?.();
+  function toolTitle(tool: (typeof toolbarTools)[number]): string {
+    const shortcut = commands.shortcuts(tool.commandId)[0];
+    return shortcut
+      ? `${tool.label} (${formatShortcut(shortcut)})`
+      : tool.label;
   }
 
   function loadModel() {
@@ -111,16 +47,15 @@
     }
 
     app.attach(project);
+    const unregisterToolCommands = registerToolCommands(scene);
+
     if (!restored) {
       loadModel();
       scene.fitInView(true);
     }
 
-    syncToolbar();
-    const unsubTools = scene.tools.onChanged.subscribe(syncToolbar);
-
     return () => {
-      unsubTools();
+      unregisterToolCommands();
       app.detach(project);
       scene.destroy();
     };
@@ -134,13 +69,18 @@
   <Card.Root
     class="absolute bottom-4 left-1/2 transform -translate-x-1/2 p-2 flex flex-row gap-2"
   >
-    {#each toolbarItems as item, index}
+    {#each toolbarTools as tool (tool.id)}
       <Button
-        variant={item.active ? 'default' : 'ghost'}
+        variant={activeToolId === tool.id ? 'default' : 'ghost'}
         size="icon"
-        onclick={() => toggleActive(index)}
+        disabled={!scene?.tools.isToolEnabled(tool.id)}
+        title={toolTitle(tool)}
+        aria-label={tool.label}
+        onclick={() => commands.run(tool.commandId)}
       >
-        <item.icon class="h-4 w-4" />
+        {#if tool.icon}
+          <tool.icon class="h-4 w-4" />
+        {/if}
       </Button>
     {/each}
   </Card.Root>

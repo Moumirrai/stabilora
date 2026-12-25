@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import Button from '$lib/components/ui/button/button.svelte';
   import {
     Tabs,
@@ -12,15 +13,24 @@
   import { SplitPane } from '@rich_harris/svelte-split-pane';
   import NodesTable from '../components/tables/NodesTable.svelte';
   import ReactionsTable from '../components/tables/ReactionsTable.svelte';
+  import { commands } from '../app/commands';
+  import { CommandId } from '../commands/commandIds';
 
   let showPanel = $state(false);
   let activeTab = $state('nodes');
   let sidebarHost = $state<SidebarHost | undefined>();
+
+  const unregisterToggleSidebar = commands.register({
+    id: CommandId.ViewToggleSidebar,
+    title: 'Toggle Floating Sidebar',
+    run: () => sidebarHost?.toggleSidebar(),
+  });
+  onDestroy(unregisterToggleSidebar);
 </script>
 
 <div class="h-screen flex flex-col">
   <div class="relative z-50 border-b bg-background md:block">
-    <Menu onToggleSidebar={() => sidebarHost?.toggleSidebar()} />
+    <Menu />
   </div>
 
   <div class="relative flex-1 overflow-hidden min-h-0">
