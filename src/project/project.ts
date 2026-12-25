@@ -7,7 +7,7 @@ import {
   MOMENT_UNITS,
   PRESSURE_UNITS,
 } from '../units/units';
-import { PNG_SIGNATURE, readPngData, writePngData } from '../utils/pngData';
+import { readPngData, writePngData } from '../utils/pngData';
 
 export const PROJECT_FORMAT = 'stabilora/project';
 export const PROJECT_VERSION = 1;
@@ -104,23 +104,10 @@ export function downloadPng(png: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-async function isPngFile(file: Blob): Promise<boolean> {
-  const header = new Uint8Array(
-    await file.slice(0, PNG_SIGNATURE.length).arrayBuffer()
-  );
-  return (
-    header.length === PNG_SIGNATURE.length &&
-    PNG_SIGNATURE.every((byte, index) => header[index] === byte)
-  );
-}
-
 export async function loadProjectFile(file: File): Promise<Project> {
-  if (await isPngFile(file)) {
-    const data = await readPngData(file);
-    if (!data) {
-      throw new Error('PNG does not contain a Stabilora project');
-    }
-    return parseProject(JSON.parse(new TextDecoder().decode(data)));
+  const data = await readPngData(file);
+  if (!data) {
+    throw new Error('PNG does not contain a Stabilora project');
   }
-  return parseProject(JSON.parse(await file.text()));
+  return parseProject(JSON.parse(new TextDecoder().decode(data)));
 }

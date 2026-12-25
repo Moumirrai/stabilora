@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
+  import { toast } from 'svelte-sonner';
   import {
     buildCopyText,
     clampIndex,
@@ -575,8 +576,11 @@
     const r = selRect;
     if (!r || !scrollEl || total <= 0) return;
     const { text, truncated } = buildCopyText(resolveCopy, r);
-    // TODO: surface a visible indication when the copy was truncated.
-    if (truncated) console.warn('[VirtualTable] copy truncated at cell cap');
+    if (truncated) {
+      toast.warning('Copy truncated', {
+        description: 'Some selected cells were not copied.',
+      });
+    }
     e.clipboardData?.setData('text/plain', text);
     e.preventDefault();
   }

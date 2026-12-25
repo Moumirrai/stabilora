@@ -28,14 +28,6 @@ describe('project PNG files', () => {
     expect(await loadProjectFile(file)).toEqual(project);
   });
 
-  it('still loads legacy JSON project files', async () => {
-    const file = new File([JSON.stringify(project)], 'Frame.json', {
-      type: 'application/json',
-    });
-
-    expect(await loadProjectFile(file)).toEqual(project);
-  });
-
   it('rejects PNG files without embedded project data', async () => {
     const file = new File([screenshot], 'plain.png', { type: 'image/png' });
 

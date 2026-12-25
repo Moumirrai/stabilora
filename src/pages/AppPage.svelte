@@ -19,7 +19,7 @@
 </script>
 
 <div class="h-screen flex flex-col">
-  <div class="md:block border-b">
+  <div class="relative z-50 border-b bg-background md:block">
     <Menu onToggleSidebar={() => sidebarHost?.toggleSidebar()} />
   </div>
 

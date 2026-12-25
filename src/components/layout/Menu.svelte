@@ -11,12 +11,16 @@
     isDefaultProjectName,
     projectNameFromFileName,
   } from '../../project/project';
+  import { toast } from 'svelte-sonner';
   import { projectSaver } from '../../project/projectFiles';
+  import SaveToastMessage from '../../project/SaveToastMessage.svelte';
   import { createProjectImage } from '../../project/projectImage';
 
   let { onToggleSidebar }: { onToggleSidebar?: () => void } = $props();
 
   let fileInput: HTMLInputElement | undefined;
+
+  const SAVE_TOAST_DURATION = 4000;
 
   function handleNew() {
     app.project?.reset();
@@ -27,9 +31,16 @@
     const scene = app.scene;
     if (!project || !scene) return;
 
+    const toastId = toast.loading('Saving project…', {
+      duration: Infinity,
+    });
+
     try {
       const target = await projectSaver.prepare(project, saveAs);
-      if (!target) return;
+      if (!target) {
+        toast.dismiss(toastId);
+        return;
+      }
 
       const pickedName =
         target.kind === 'file' && isDefaultProjectName(project.name)
@@ -42,10 +53,22 @@
 
       const screenshot = await createProjectImage(scene, savedProject);
       const png = await encodeProjectPng(savedProject, screenshot);
-      await projectSaver.write(target, png, savedProject);
+      const result = await projectSaver.write(target, png, savedProject);
+      toast.success(SaveToastMessage, {
+        id: toastId,
+        duration: SAVE_TOAST_DURATION,
+        componentProps: {
+          prefix:
+            result.kind === 'saved'
+              ? 'Saved project to'
+              : 'Downloaded project as',
+          filename: result.filename,
+        },
+      });
     } catch (error) {
-      alert(
-        `Could not save project: ${error instanceof Error ? error.message : error}`
+      toast.error(
+        `Could not save project: ${error instanceof Error ? error.message : error}`,
+        { id: toastId, duration: SAVE_TOAST_DURATION }
       );
     }
   }
@@ -60,7 +83,7 @@
     try {
       await currentProject.openFile(file);
     } catch (error) {
-      alert(
+      toast.error(
         `Could not open project: ${error instanceof Error ? error.message : error}`
       );
     }
@@ -70,7 +93,7 @@
 <input
   bind:this={fileInput}
   type="file"
-  accept=".png,.json,image/png,application/json"
+  accept=".png,image/png"
   class="hidden"
   onchange={handleOpen}
 />

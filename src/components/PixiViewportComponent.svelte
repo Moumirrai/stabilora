@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
+  import { toast } from 'svelte-sonner';
   import { ViewportEngine } from '../viewport/ViewportEngine';
   import type { ViewportEngine as ViewportEngineType } from '../viewport/ViewportEngine';
 
@@ -43,6 +44,7 @@
       ready = true;
     } catch (error) {
       console.error('Failed to initialize viewport.', error);
+      toast.error('Could not initialize viewport');
       if (engine) {
         engine.destroy();
         engine = null;

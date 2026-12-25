@@ -1,4 +1,5 @@
 import { Model } from '@stabilora/arcora';
+import { toast } from 'svelte-sonner';
 import { config as appConfig } from '../config/config.svelte';
 import { createProjectConfig, type ProjectConfig } from '../config/config';
 import type { Scene } from '../scene/Scene';
@@ -33,6 +34,9 @@ export class CurrentProject {
       saved = await indexedDBAutosaveStorage.load();
     } catch (error) {
       console.warn('Autosave load failed', error);
+      toast.warning('Could not load autosave', {
+        description: 'Your previous session could not be restored.',
+      });
     }
 
     if (saved) {
@@ -51,6 +55,9 @@ export class CurrentProject {
         };
       } catch (error) {
         console.warn('Autosave restore failed', error);
+        toast.warning('Could not restore autosave', {
+          description: 'Your previous session could not be restored.',
+        });
         await indexedDBAutosaveStorage.clear().catch((error) => {
           console.warn('Autosave clear failed', error);
         });

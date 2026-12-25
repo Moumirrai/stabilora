@@ -249,9 +249,9 @@ export class Scene {
     this.labels.setChannelVisible(channel, visible);
   }
 
-  async capturePng(options?: ViewportCaptureOptions): Promise<Blob> {
+  captureCanvas(options?: ViewportCaptureOptions): HTMLCanvasElement {
     const bounds = this.viewBounds() ?? EMPTY_VIEW_BOUNDS;
-    return this.viewport.capturePng(bounds, {
+    return this.viewport.captureCanvas(bounds, {
       ...options,
       hidden: [...(options?.hidden ?? []), this.reactionMesh],
     });

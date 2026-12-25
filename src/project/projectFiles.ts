@@ -36,11 +36,14 @@ export type ProjectSaveTarget =
   | { kind: 'file'; handle: FileSystemFileHandle }
   | { kind: 'download'; filename: string };
 
+export type ProjectSaveResult =
+  | { kind: 'saved'; filename: string }
+  | { kind: 'downloaded'; filename: string };
+
 export interface ProjectSaveEnvironment {
   storage: ProjectFileHandleStorage;
   getPicker(): SaveFilePicker | undefined;
   download(png: Blob, filename: string): void;
-  notify(message: string): void;
 }
 
 const PROJECT_IMAGE_TYPES = [
@@ -115,10 +118,6 @@ function browserEnvironment(): ProjectSaveEnvironment {
       return typeof picker === 'function' ? picker.bind(window) : undefined;
     },
     download: downloadPng,
-    notify(message) {
-      // TODO: replace console save notifications with toast notifications.
-      console.info(message);
-    },
   };
 }
 
@@ -166,26 +165,25 @@ export class ProjectSaveController {
     target: ProjectSaveTarget,
     png: Blob,
     project: Pick<Project, 'id' | 'name'>
-  ): Promise<void> {
+  ): Promise<ProjectSaveResult> {
     if (target.kind === 'download') {
-      this.download(png, target.filename);
-      return;
+      return this.download(png, target.filename);
     }
 
     try {
       await writeHandle(target.handle, png);
-      this.env.notify(`Saved project to "${target.handle.name}"`);
+      return { kind: 'saved', filename: target.handle.name };
     } catch (error) {
       if (!isStaleHandleError(error)) throw error;
 
       await this.forgetHandle(project.id, target.handle);
-      this.download(png, projectFileName(project));
+      return this.download(png, projectFileName(project));
     }
   }
 
-  private download(png: Blob, filename: string): void {
+  private download(png: Blob, filename: string): ProjectSaveResult {
     this.env.download(png, filename);
-    this.env.notify(`Downloaded project as "${filename}"`);
+    return { kind: 'downloaded', filename };
   }
 
   private async loadHandle(

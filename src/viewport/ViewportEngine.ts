@@ -166,10 +166,10 @@ export class ViewportEngine {
     });
   }
 
-  public async capturePng(
+  public captureCanvas(
     bounds: ViewportCaptureBounds,
     options: ViewportCaptureOptions = {}
-  ): Promise<Blob> {
+  ): HTMLCanvasElement {
     const size = options.size ?? CAPTURE_SIZE;
     const top = options.insets?.top ?? 0;
     const right = options.insets?.right ?? 0;
@@ -259,13 +259,7 @@ export class ViewportEngine {
       context.fillRect(0, 0, canvas.width, canvas.height);
     }
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
-
-    return await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error('Could not encode viewport screenshot'));
-      }, 'image/png');
-    });
+    return canvas;
   }
 
   private pointerDownHandler = (e: PointerEvent) => {

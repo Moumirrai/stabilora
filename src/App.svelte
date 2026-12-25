@@ -5,14 +5,39 @@
   import AppPage from './pages/AppPage.svelte';
   import LandingPage from './pages/LandingPage.svelte';
   import * as Tooltip from '$lib/components/ui/tooltip';
+  import { Toaster } from '$lib/components/ui/sonner';
   import { initAppConfigPersistence } from './config/config.svelte';
 
   const routes = { '/': LandingPage, '/app': AppPage };
+
+  const MENUBAR_HEIGHT = 33;
+  const TOAST_SIDE_OFFSET = 24;
+  const TOAST_MOBILE_SIDE_OFFSET = 16;
+
+  const toastOffset = {
+    top: MENUBAR_HEIGHT + TOAST_SIDE_OFFSET,
+    right: TOAST_SIDE_OFFSET,
+    bottom: TOAST_SIDE_OFFSET,
+    left: TOAST_SIDE_OFFSET,
+  };
+  const toastMobileOffset = {
+    top: MENUBAR_HEIGHT + TOAST_MOBILE_SIDE_OFFSET,
+    right: TOAST_MOBILE_SIDE_OFFSET,
+    bottom: TOAST_MOBILE_SIDE_OFFSET,
+    left: TOAST_MOBILE_SIDE_OFFSET,
+  };
 
   onMount(() => initAppConfigPersistence());
 </script>
 
 <!-- <Router {routes} /> -->
 <main><Tooltip.Provider><AppPage /></Tooltip.Provider></main>
+<Toaster
+  position="top-left"
+  expand={true}
+  offset={toastOffset}
+  mobileOffset={toastMobileOffset}
+  style="z-index: 40"
+/>
 
 <style></style>

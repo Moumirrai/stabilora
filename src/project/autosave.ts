@@ -1,4 +1,5 @@
 import type { Transaction } from '@stabilora/arcora';
+import { toast } from 'svelte-sonner';
 import type { Scene } from '../scene/Scene';
 import type { Project } from './project';
 import {
@@ -94,6 +95,10 @@ export class Autosave {
       .then(() => this.storage.save(project))
       .catch((error) => {
         console.warn('Autosave failed', error);
+        toast.warning('Autosave failed', {
+          id: 'autosave-failed',
+          description: 'Your latest changes may not be saved.',
+        });
       });
 
     return this.#writes;
