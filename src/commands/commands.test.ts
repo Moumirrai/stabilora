@@ -40,6 +40,15 @@ describe('shortcuts', () => {
     ).toBe(true);
   });
 
+  it('matches letters by physical key when AltGr changes the character', () => {
+    expect(
+      matchesShortcut(
+        keyEvent({ key: 'ń', code: 'KeyN', ctrlKey: true, altKey: true }),
+        'Ctrl+Alt+N'
+      )
+    ).toBe(true);
+  });
+
   it('matches Escape without modifiers', () => {
     expect(matchesShortcut(keyEvent({ key: 'Escape' }), 'Escape')).toBe(true);
     expect(

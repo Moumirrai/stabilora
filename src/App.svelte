@@ -4,6 +4,7 @@
   import Router from 'svelte-spa-router';
   import AppPage from './pages/AppPage.svelte';
   import LandingPage from './pages/LandingPage.svelte';
+  import ConfirmDialog from './components/ConfirmDialog.svelte';
   import * as Tooltip from '$lib/components/ui/tooltip';
   import { Toaster } from '$lib/components/ui/sonner';
   import { initAppConfigPersistence } from './config/config.svelte';
@@ -49,6 +50,7 @@
 
 <!-- <Router {routes} /> -->
 <main><Tooltip.Provider><AppPage /></Tooltip.Provider></main>
+<ConfirmDialog />
 <Toaster
   position="top-left"
   expand={true}

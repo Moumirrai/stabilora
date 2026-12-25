@@ -48,12 +48,21 @@ export function eventKey(event: KeyboardEvent): string {
   return normalizeKey(event.key);
 }
 
+function matchesKey(event: KeyboardEvent, key: string): boolean {
+  if (normalizeKey(event.key) === key) return true;
+  if (key.length !== 1) return false;
+  if (key >= 'a' && key <= 'z') {
+    return event.code === `Key${key.toUpperCase()}`;
+  }
+  return event.code === `Digit${key}`;
+}
+
 export function matchesShortcut(
   event: KeyboardEvent,
   shortcut: string
 ): boolean {
   const parsed = parseShortcut(shortcut);
-  if (normalizeKey(event.key) !== parsed.key) return false;
+  if (!matchesKey(event, parsed.key)) return false;
 
   if (event.metaKey || event.ctrlKey !== parsed.ctrl) return false;
 

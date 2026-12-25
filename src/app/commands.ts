@@ -1,6 +1,7 @@
 import { toast } from 'svelte-sonner';
 import { app } from './App';
 import { sceneStore } from './SceneStore.svelte';
+import { confirmDialog } from './confirmDialog.svelte';
 import { CommandRegistry } from '../commands/CommandRegistry';
 import { CommandId } from '../commands/commandIds';
 import type { CommandShortcut } from '../commands/shortcuts';
@@ -16,6 +17,8 @@ import type { Scene } from '../scene/Scene';
 
 const SAVE_TOAST_DURATION = 4000;
 const BUSY_REASON = 'Finish or press Esc to cancel the current action first.';
+const UNSAVED_CHANGES =
+  'Any unsaved changes to the current project will be lost.';
 
 export const commands = new CommandRegistry();
 
@@ -54,10 +57,36 @@ function pickProjectFile(): Promise<File | null> {
   });
 }
 
+async function confirmReplaceProject(
+  title: string,
+  confirmLabel: string
+): Promise<boolean> {
+  const project = app.project;
+  if (!project) return false;
+  if (project.isEmpty || project.isSaved) return true;
+  return confirmDialog.ask({
+    title,
+    description: UNSAVED_CHANGES,
+    confirmLabel,
+  });
+}
+
+async function handleNew(): Promise<void> {
+  if (!(await confirmReplaceProject('Create a new project?', 'New Project'))) {
+    return;
+  }
+  app.project?.reset();
+}
+
 async function handleOpen(): Promise<void> {
   const file = await pickProjectFile();
   const currentProject = app.project;
   if (!file || !currentProject) return;
+  if (
+    !(await confirmReplaceProject('Open a different project?', 'Open Project'))
+  ) {
+    return;
+  }
 
   try {
     await currentProject.openFile(file);
@@ -69,9 +98,10 @@ async function handleOpen(): Promise<void> {
 }
 
 async function handleSave(saveAs: boolean): Promise<void> {
-  const project = app.project?.snapshot();
+  const currentProject = app.project;
+  const project = currentProject?.snapshot();
   const scene = app.scene;
-  if (!project || !scene) return;
+  if (!currentProject || !project || !scene) return;
 
   const toastId = toast.loading('Saving project…', {
     duration: Infinity,
@@ -88,14 +118,13 @@ async function handleSave(saveAs: boolean): Promise<void> {
       target.kind === 'file' && isDefaultProjectName(project.name)
         ? projectNameFromFileName(target.handle.name)
         : '';
-    if (pickedName) app.project?.setName(pickedName);
-    const savedProject = pickedName
-      ? (app.project?.snapshot() ?? project)
-      : project;
+    if (pickedName) currentProject.setName(pickedName);
+    const savedProject = pickedName ? currentProject.snapshot() : project;
 
     const screenshot = await createProjectImage(scene, savedProject);
     const png = await encodeProjectPng(savedProject, screenshot);
     const result = await projectSaver.write(target, png, savedProject);
+    currentProject.markSaved();
     toast.success(SaveToastMessage, {
       id: toastId,
       duration: SAVE_TOAST_DURATION,
@@ -131,9 +160,7 @@ function registerProjectCommand(
   });
 }
 
-registerProjectCommand(CommandId.ProjectNew, 'New', 'Ctrl+N', () => {
-  app.project?.reset();
-});
+registerProjectCommand(CommandId.ProjectNew, 'New', 'Ctrl+Alt+N', handleNew);
 registerProjectCommand(CommandId.ProjectOpen, 'Open', 'Ctrl+O', handleOpen);
 registerProjectCommand(CommandId.ProjectSave, 'Save', 'Ctrl+S', () =>
   handleSave(false)

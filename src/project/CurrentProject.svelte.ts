@@ -14,7 +14,9 @@ import {
 
 export class CurrentProject {
   config: ProjectConfig;
+  isSaved = false;
   #autosave: Autosave | undefined;
+  #unsubscribeRepository: () => void;
   #openRequest = 0;
   #disposed = false;
 
@@ -23,6 +25,9 @@ export class CurrentProject {
     initialConfig: ProjectConfig
   ) {
     this.config = $state(initialConfig);
+    this.#unsubscribeRepository = scene.repository.onChange(() => {
+      this.isSaved = false;
+    });
   }
 
   static async create(
@@ -73,6 +78,19 @@ export class CurrentProject {
     };
   }
 
+  get isEmpty(): boolean {
+    const model = this.scene.model;
+    return (
+      model.nodes.size === 0 &&
+      model.elements.size === 0 &&
+      model.materials.size === 0 &&
+      model.crossections.size === 0 &&
+      model.loadCases.size === 0 &&
+      model.loads.size === 0 &&
+      model.boundaryConditions.size === 0
+    );
+  }
+
   snapshot(): Project {
     return createProject(this.scene, $state.snapshot(this.config));
   }
@@ -81,11 +99,17 @@ export class CurrentProject {
     const trimmed = name.trim();
     if (!trimmed || trimmed === this.config.name) return;
     this.config = { ...this.config, name: trimmed };
+    this.isSaved = false;
     void this.#autosave?.saveNow();
+  }
+
+  markSaved(): void {
+    this.isSaved = true;
   }
 
   reset(): void {
     this.#openRequest++;
+    this.isSaved = false;
     this.config = createProjectConfig(appConfig.app.newProjectUnits);
     this.scene.repository.restore(new Model().toSnapshot());
     this.scene.fitInView(true);
@@ -107,6 +131,7 @@ export class CurrentProject {
       units: { ...project.units },
     };
     this.scene.fitInView(true);
+    this.isSaved = true;
     void this.#autosave?.saveNow();
   }
 
@@ -118,6 +143,7 @@ export class CurrentProject {
   dispose(): void {
     this.#disposed = true;
     this.#openRequest++;
+    this.#unsubscribeRepository();
     this.#autosave?.dispose();
     this.#autosave = undefined;
   }
