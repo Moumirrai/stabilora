@@ -32,3 +32,10 @@ export const PRESSURE_UNITS = {
 } as const;
 
 export type PressureUnit = keyof typeof PRESSURE_UNITS;
+
+export const ANGLE_UNITS = {
+  deg: Math.PI / 180,
+  rad: 1,
+} as const;
+
+export type AngleUnit = keyof typeof ANGLE_UNITS;

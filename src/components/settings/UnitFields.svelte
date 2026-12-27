@@ -4,6 +4,7 @@
   import { cn } from '$lib/utils';
   import type { UnitsConfig } from '../../config/config';
   import {
+    ANGLE_UNITS,
     FORCE_UNITS,
     LENGTH_UNITS,
     MOMENT_UNITS,
@@ -29,6 +30,11 @@
         key: 'pressure',
         label: 'Pressure',
         options: Object.keys(PRESSURE_UNITS),
+      },
+      {
+        key: 'angle',
+        label: 'Angle',
+        options: Object.keys(ANGLE_UNITS),
       },
     ];
 </script>

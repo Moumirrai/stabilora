@@ -4,7 +4,33 @@ import {
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
   mergeAppConfig,
+  mergeUnits,
 } from './config';
+
+describe('mergeUnits angle unit', () => {
+  it('defaults missing angle units to radians', () => {
+    expect(
+      mergeUnits({
+        length: 'mm',
+        force: 'N',
+        moment: 'Nm',
+        pressure: 'kPa',
+      })
+    ).toEqual({
+      length: 'mm',
+      force: 'N',
+      moment: 'Nm',
+      pressure: 'kPa',
+      angle: 'rad',
+    });
+  });
+
+  it('preserves valid angle units and rejects invalid ones', () => {
+    expect(mergeUnits({ angle: 'deg' }).angle).toBe('deg');
+    expect(mergeUnits({ angle: 'rad' }).angle).toBe('rad');
+    expect(mergeUnits({ angle: 'turn' }).angle).toBe('rad');
+  });
+});
 
 describe('mergeAppConfig sidebar state', () => {
   it('falls back to the default sidebar state when missing', () => {

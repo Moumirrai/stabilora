@@ -1,8 +1,10 @@
 import {
+  ANGLE_UNITS,
   FORCE_UNITS,
   LENGTH_UNITS,
   MOMENT_UNITS,
   PRESSURE_UNITS,
+  type AngleUnit,
   type ForceUnit,
   type LengthUnit,
   type MomentUnit,
@@ -14,6 +16,7 @@ export interface UnitsConfig {
   force: ForceUnit;
   moment: MomentUnit;
   pressure: PressureUnit;
+  angle: AngleUnit;
 }
 
 export function unitsEqual(a: UnitsConfig, b: UnitsConfig): boolean {
@@ -21,7 +24,8 @@ export function unitsEqual(a: UnitsConfig, b: UnitsConfig): boolean {
     a.length === b.length &&
     a.force === b.force &&
     a.moment === b.moment &&
-    a.pressure === b.pressure
+    a.pressure === b.pressure &&
+    a.angle === b.angle
   );
 }
 
@@ -50,6 +54,7 @@ export const DEFAULT_UNITS: UnitsConfig = {
   force: 'kN',
   moment: 'kNm',
   pressure: 'MPa',
+  angle: 'rad',
 };
 
 export const DEFAULT_PRECISION = 3;
@@ -102,6 +107,7 @@ export function mergeUnits(value: unknown): UnitsConfig {
     force: unitKey(saved.force, FORCE_UNITS, DEFAULT_UNITS.force),
     moment: unitKey(saved.moment, MOMENT_UNITS, DEFAULT_UNITS.moment),
     pressure: unitKey(saved.pressure, PRESSURE_UNITS, DEFAULT_UNITS.pressure),
+    angle: unitKey(saved.angle, ANGLE_UNITS, DEFAULT_UNITS.angle),
   };
 }
 

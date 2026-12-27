@@ -4,6 +4,7 @@ import {
   encodeProjectPng,
   isDefaultProjectName,
   loadProjectFile,
+  parseProject,
   projectNameFromFileName,
   type Project,
 } from './project';
@@ -14,7 +15,13 @@ const project: Project = {
   savedAt: '2026-12-24T00:00:00.000Z',
   id: 'project-1',
   name: 'Frame ✓',
-  units: { length: 'm', force: 'kN', moment: 'kNm', pressure: 'MPa' },
+  units: {
+    length: 'm',
+    force: 'kN',
+    moment: 'kNm',
+    pressure: 'MPa',
+    angle: 'deg',
+  },
   model: {} as Project['model'],
 };
 
@@ -34,6 +41,15 @@ describe('project PNG files', () => {
     await expect(loadProjectFile(file)).rejects.toThrow(
       'PNG does not contain a Stabilora project'
     );
+  });
+
+  it('rejects projects with invalid angle units', () => {
+    expect(() =>
+      parseProject({
+        ...project,
+        units: { ...project.units, angle: 'turn' },
+      })
+    ).toThrow('Project has invalid units');
   });
 });
 
