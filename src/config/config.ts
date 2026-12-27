@@ -45,6 +45,7 @@ export interface ProjectConfig {
   id: string;
   name: string;
   units: UnitsConfig;
+  precision: number;
 }
 
 export const APP_CONFIG_KEY = 'stabilora:app-config';
@@ -75,12 +76,14 @@ export const DEFAULT_APP_CONFIG = {
 } satisfies AppConfig;
 
 export function createProjectConfig(
-  units: UnitsConfig = DEFAULT_UNITS
+  units: UnitsConfig = DEFAULT_UNITS,
+  precision: number = DEFAULT_PRECISION
 ): ProjectConfig {
   return {
     id: crypto.randomUUID(),
     name: 'Untitled',
     units: { ...units },
+    precision,
   };
 }
 

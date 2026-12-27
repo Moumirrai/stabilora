@@ -18,6 +18,7 @@
   ]);
 
   const appUnits = $derived(appConfig.app.newProjectUnits);
+  const appPrecision = $derived(appConfig.app.precision);
   const activeSection = $derived(
     settingsDialog.section === 'project' && !app.project
       ? 'display'
@@ -29,10 +30,6 @@
       ...appConfig.app.newProjectUnits,
       [key]: value,
     } as UnitsConfig;
-  }
-
-  function applyDisplay() {
-    displaySettings.apply(app.scene);
   }
 </script>
 
@@ -75,7 +72,6 @@
                     checked={displaySettings.nodeLabelsVisible}
                     onCheckedChange={(checked) => {
                       displaySettings.nodeLabelsVisible = checked === true;
-                      applyDisplay();
                     }}
                   />
                 </label>
@@ -85,7 +81,6 @@
                     checked={displaySettings.reactionsVisible}
                     onCheckedChange={(checked) => {
                       displaySettings.reactionsVisible = checked === true;
-                      applyDisplay();
                     }}
                   />
                 </label>
@@ -106,7 +101,6 @@
                     suffix=" px"
                     onchange={(value) => {
                       displaySettings.nodeLabelSize = value;
-                      applyDisplay();
                     }}
                   />
                 </div>
@@ -121,7 +115,6 @@
                     suffix=" px"
                     onchange={(value) => {
                       displaySettings.reactionLabelSize = value;
-                      applyDisplay();
                     }}
                   />
                 </div>
@@ -136,7 +129,6 @@
                     suffix=" px"
                     onchange={(value) => {
                       displaySettings.reactionSize = value;
-                      applyDisplay();
                     }}
                   />
                 </div>
@@ -151,26 +143,7 @@
                     suffix=" px"
                     onchange={(value) => {
                       displaySettings.supportSize = value;
-                      applyDisplay();
                     }}
-                  />
-                </div>
-              </div>
-            </section>
-
-            <section class="space-y-2">
-              <h3 class="ui-eyebrow">Numbers</h3>
-              <div class="grid grid-cols-2 gap-3">
-                <div class="ui-field">
-                  <span class="ui-label">Decimal precision</span>
-                  <NumericalInput
-                    value={appConfig.app.precision}
-                    min={0}
-                    max={10}
-                    step={1}
-                    precision={0}
-                    onchange={(value) =>
-                      (appConfig.app.precision = Math.round(value))}
                   />
                 </div>
               </div>
@@ -181,8 +154,20 @@
         {:else if activeSection === 'defaults'}
           <div class="space-y-5">
             <section class="space-y-2">
-              <h3 class="ui-eyebrow">Units for new projects</h3>
+              <h3 class="ui-eyebrow">Defaults for new projects</h3>
               <UnitFields units={appUnits} onchange={setAppUnit} />
+              <div class="ui-field max-w-40">
+                <span class="ui-label">Decimal precision</span>
+                <NumericalInput
+                  value={appPrecision}
+                  min={0}
+                  max={10}
+                  step={1}
+                  precision={0}
+                  onchange={(value) =>
+                    (appConfig.app.precision = Math.round(value))}
+                />
+              </div>
             </section>
           </div>
         {/if}

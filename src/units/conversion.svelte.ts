@@ -14,7 +14,9 @@ function activeUnits(): UnitsConfig {
 }
 
 function activePrecision(): number {
-  return appConfig.app.precision;
+  return (
+    activeProject.project?.config.precision ?? appConfig.app.precision
+  );
 }
 
 function roundTo(value: number, precision: number): number {

@@ -9,6 +9,7 @@
   import { app } from '../app/App';
   import { CurrentProject } from '../project/CurrentProject.svelte';
   import { displaySettings } from '../config/displaySettings.svelte';
+  import { config as appConfig } from '../config/config.svelte';
   import { buildFrame } from '../utils/DemoFrame';
   import { commands, registerToolCommands } from '../app/commands';
   import { formatShortcut } from '../commands/shortcuts';
@@ -17,6 +18,21 @@
   let toolbarTools = $derived(scene?.tools.all ?? []);
   let activeToolId = $derived(scene?.tools.activeToolId ?? null);
   let pickHint = $derived(scene?.state.pickHint ?? null);
+
+  $effect(() => {
+    const current = app.scene;
+    if (!current) return;
+    const project = app.project;
+    if (project) {
+      void project.config.units;
+      void project.config.precision;
+    } else {
+      void appConfig.app.newProjectUnits;
+      void appConfig.app.precision;
+    }
+    displaySettings.apply(current);
+    current.requestRender();
+  });
 
   function toolTitle(tool: (typeof toolbarTools)[number]): string {
     const shortcut = commands.shortcuts(tool.commandId)[0];

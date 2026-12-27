@@ -60,6 +60,7 @@ export class CurrentProject {
             id: project.id,
             name: project.name,
             units: { ...project.units },
+            precision: project.precision,
           }),
           restored: true,
         };
@@ -77,7 +78,7 @@ export class CurrentProject {
     return {
       project: new CurrentProject(
         scene,
-        createProjectConfig(appConfig.app.newProjectUnits)
+        createProjectConfig(appConfig.app.newProjectUnits, appConfig.app.precision)
       ),
       restored: false,
     };
@@ -117,6 +118,15 @@ export class CurrentProject {
     void this.#autosave?.saveNow();
   }
 
+  setPrecision(precision: number): void {
+    if (precision === this.config.precision) {
+      return;
+    }
+    this.config = { ...this.config, precision };
+    this.isSaved = false;
+    void this.#autosave?.saveNow();
+  }
+
   markSaved(): void {
     this.isSaved = true;
   }
@@ -124,7 +134,10 @@ export class CurrentProject {
   reset(): void {
     this.#openRequest++;
     this.isSaved = false;
-    this.config = createProjectConfig(appConfig.app.newProjectUnits);
+    this.config = createProjectConfig(
+      appConfig.app.newProjectUnits,
+      appConfig.app.precision
+    );
     this.scene.repository.restore(new Model().toSnapshot());
     this.scene.fitInView(true);
     void this.#autosave?.saveNow();
@@ -143,6 +156,7 @@ export class CurrentProject {
       id: project.id,
       name: project.name,
       units: { ...project.units },
+      precision: project.precision,
     };
     this.scene.fitInView(true);
     this.isSaved = true;

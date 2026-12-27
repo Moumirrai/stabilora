@@ -228,9 +228,7 @@ export class Scene {
     this.reactionMesh.update(this.reactionData);
     this.reactionMesh.visible =
       this.reactionsVisible && this.reactionData.length > 0;
-    if (this.reactionsVisible) {
-      this.reactionLabels.update(this.reactionData);
-    }
+    this.reactionLabels.update(this.reactionData);
     this.viewport.requestRender();
   }
 
@@ -260,7 +258,11 @@ export class Scene {
     this.reactionsVisible = visible;
     this.reactionMesh.visible = visible && this.reactionData.length > 0;
     this.setChannelVisible(REACTION_LABEL_CHANNEL, visible);
-    if (visible) this.reactionLabels.update(this.reactionData);
+    this.reactionLabels.update(this.reactionData);
+  }
+
+  requestRender(): void {
+    this.viewport.requestRender();
   }
 
   /** Set the font size for a label channel (default 0). */

@@ -1,6 +1,10 @@
 import type { ModelSnapshot } from '@stabilora/arcora';
 import type { Scene } from '../scene/Scene';
-import type { ProjectConfig, UnitsConfig } from '../config/config';
+import {
+  DEFAULT_PRECISION,
+  type ProjectConfig,
+  type UnitsConfig,
+} from '../config/config';
 import {
   ANGLE_UNITS,
   FORCE_UNITS,
@@ -20,6 +24,7 @@ export interface Project {
   id: string;
   name: string;
   units: UnitsConfig;
+  precision: number;
   model: ModelSnapshot;
 }
 
@@ -34,6 +39,7 @@ export function createProject(
     id: projectConfig.id,
     name: projectConfig.name,
     units: { ...projectConfig.units },
+    precision: projectConfig.precision,
     model: scene.repository.toSnapshot(),
   };
 }
@@ -72,6 +78,8 @@ export function parseProject(value: unknown): Project {
     id: typeof file.id === 'string' ? file.id : crypto.randomUUID(),
     name: typeof file.name === 'string' ? file.name : 'Untitled',
     units,
+    precision:
+      typeof file.precision === 'number' ? file.precision : DEFAULT_PRECISION,
     model: file.model as ModelSnapshot,
   };
 }

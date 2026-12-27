@@ -22,6 +22,7 @@ const project: Project = {
     pressure: 'MPa',
     angle: 'deg',
   },
+  precision: 4,
   model: {} as Project['model'],
 };
 
@@ -50,6 +51,11 @@ describe('project PNG files', () => {
         units: { ...project.units, angle: 'turn' },
       })
     ).toThrow('Project has invalid units');
+  });
+
+  it('defaults missing precision', () => {
+    const { precision: _precision, ...legacy } = project;
+    expect(parseProject(legacy).precision).toBe(3);
   });
 });
 
