@@ -1,6 +1,5 @@
 <script lang="ts">
   import { Button } from '$lib/components/ui/button/index.js';
-  import { toast } from 'svelte-sonner';
   import { app } from '../../app/App';
   import { config } from '../../config/config.svelte';
   import { unitsEqual, type UnitsConfig } from '../../config/config';
@@ -27,7 +26,6 @@
     const project = app.project;
     if (!project || matchesDefaults) return;
     config.app.newProjectUnits = { ...project.config.units };
-    toast.success('Saved as defaults for new projects');
   }
 </script>
 
