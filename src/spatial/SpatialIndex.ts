@@ -83,15 +83,18 @@ export class SpatialIndex {
 
   sync(changes: TransactionChanges, model: Model): void {
     for (const [, change] of changes.added) {
+      if (!isSpatialChange(change)) continue;
       this.insertChange(change.id, change, model);
     }
 
     for (const [, change] of changes.changed) {
+      if (!isSpatialChange(change)) continue;
       this.removeById(change.id);
       this.insertChange(change.id, change, model);
     }
 
     for (const [, change] of changes.removed) {
+      if (!isSpatialChange(change)) continue;
       this.removeById(change.id);
     }
   }
@@ -131,6 +134,10 @@ export class SpatialIndex {
       this.byId.delete(id);
     }
   }
+}
+
+function isSpatialChange(change: RepositoryChange): boolean {
+  return change.kind === 'node' || change.kind === 'element';
 }
 
 function makeNodeItem(node: {
