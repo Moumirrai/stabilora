@@ -60,7 +60,7 @@
     </aside>
 
     <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-[46px]">
         {#if activeSection === 'display'}
           <div class="space-y-5">
             <section class="space-y-2">
@@ -154,8 +154,12 @@
         {:else if activeSection === 'defaults'}
           <div class="space-y-5">
             <section class="space-y-2">
-              <h3 class="ui-eyebrow">Defaults for new projects</h3>
+              <h3 class="ui-eyebrow">Units</h3>
               <UnitFields units={appUnits} onchange={setAppUnit} />
+            </section>
+
+            <section class="space-y-2">
+              <h3 class="ui-eyebrow">Numbers</h3>
               <div class="ui-field max-w-40">
                 <span class="ui-label">Decimal precision</span>
                 <NumericalInput

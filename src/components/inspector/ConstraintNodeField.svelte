@@ -77,7 +77,7 @@
 
 <div class="flex h-full min-w-0 flex-1 items-center">
   <input
-    class="h-full min-w-0 flex-1 bg-transparent px-1 text-right text-sm font-medium text-foreground tabular-nums outline-none placeholder:italic placeholder:text-muted-foreground focus:bg-background/30"
+    class="h-full min-w-0 flex-1 bg-transparent px-1 text-right text-xs font-medium text-foreground tabular-nums outline-none placeholder:italic placeholder:text-muted-foreground focus:bg-background/30"
     bind:value={draft}
     placeholder={property.mixed ? 'Mixed' : 'Pick node'}
     aria-label={ariaLabel}

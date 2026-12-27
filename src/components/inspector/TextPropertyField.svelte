@@ -61,7 +61,7 @@
     <input
       bind:this={inputRef}
       bind:value={draft}
-      class="w-full min-w-0 flex-1 bg-transparent text-sm tabular-nums outline-none placeholder:italic placeholder:text-muted-foreground"
+      class="w-full min-w-0 flex-1 bg-transparent text-xs tabular-nums outline-none placeholder:italic placeholder:text-muted-foreground"
       placeholder={property.mixed ? 'Mixed' : ''}
       title={property.mixed ? 'Values differ — type to set all' : undefined}
       spellcheck="false"

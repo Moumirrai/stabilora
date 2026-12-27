@@ -2,7 +2,7 @@
   import { type VariantProps, tv } from 'tailwind-variants';
 
   export const numericalInputVariants = tv({
-    base: 'group/numerical-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 relative flex w-full items-center overflow-hidden border bg-clip-padding font-medium outline-none transition-colors select-none focus-visible:ring-3 aria-invalid:ring-3 data-disabled:pointer-events-none data-disabled:text-muted-foreground data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+    base: 'group/numerical-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 relative flex w-full items-center overflow-hidden border bg-clip-padding font-mono font-medium outline-none transition-colors select-none focus-visible:ring-3 aria-invalid:ring-3 data-disabled:pointer-events-none data-disabled:text-muted-foreground data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
     variants: {
       variant: {
         default: 'bg-primary text-primary-foreground border-transparent',
@@ -16,10 +16,10 @@
           'bg-destructive/10 text-destructive border-transparent dark:bg-destructive/20',
       },
       size: {
-        default: 'h-6 gap-1 rounded-[min(var(--radius-md),10px)] text-sm',
-        xs: 'h-6 gap-1 rounded-[min(var(--radius-md),10px)] text-sm',
-        sm: 'h-6 gap-1 rounded-[min(var(--radius-md),10px)] text-sm',
-        lg: 'h-9 gap-1.5 rounded-lg text-sm',
+        default: 'h-6 gap-1 rounded-[min(var(--radius-md),10px)] text-xs',
+        xs: 'h-6 gap-1 rounded-[min(var(--radius-md),10px)] text-xs',
+        sm: 'h-6 gap-1 rounded-[min(var(--radius-md),10px)] text-xs',
+        lg: 'h-9 gap-1.5 rounded-lg text-xs',
       },
     },
     defaultVariants: {

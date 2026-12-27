@@ -14,6 +14,20 @@
 	html {
 		@apply font-sans;
 	}
+	input,
+	select,
+	textarea {
+		@apply font-mono text-xs;
+	}
+	button,
+	.ui-title,
+	.ui-eyebrow,
+	.ui-label,
+	.ui-hint,
+	.ui-check-row,
+	.ui-list-row {
+		user-select: none;
+	}
 }
 
 @layer components {
@@ -33,10 +47,10 @@
 		@apply space-y-1;
 	}
 	.ui-input {
-		@apply h-6 w-full rounded-md border border-transparent bg-muted/60 px-2 text-sm text-foreground outline-none hover:bg-muted focus-visible:border-ring focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:bg-transparent disabled:text-muted-foreground;
+		@apply h-6 w-full rounded-md border border-transparent bg-muted/60 px-2 text-xs text-foreground outline-none hover:bg-muted focus-visible:border-ring focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:bg-transparent disabled:text-muted-foreground;
 	}
 	.ui-input-shell {
-		@apply flex h-6 w-full items-center gap-1 rounded-md border border-transparent bg-muted/60 px-2 text-sm text-foreground hover:bg-muted focus-within:border-ring focus-within:bg-background focus-within:ring-2 focus-within:ring-ring/30;
+		@apply flex h-6 w-full items-center gap-1 rounded-md border border-transparent bg-muted/60 px-2 text-xs text-foreground hover:bg-muted focus-within:border-ring focus-within:bg-background focus-within:ring-2 focus-within:ring-ring/30;
 	}
 	.ui-affix {
 		@apply shrink-0 text-xs text-muted-foreground;
