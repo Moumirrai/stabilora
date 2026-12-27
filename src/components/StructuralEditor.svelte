@@ -1,5 +1,7 @@
 <script lang="ts">
   import PixiViewportComponent from './PixiViewportComponent.svelte';
+  import { fly } from 'svelte/transition';
+  import { cubicIn, cubicOut } from 'svelte/easing';
   import { Button } from '$lib/components/ui/button/index.js';
   import ContextMenu from './ContextMenu.svelte';
   import type { ViewportEngine } from '../viewport/ViewportEngine';
@@ -14,6 +16,7 @@
   let scene = $derived(app.scene);
   let toolbarTools = $derived(scene?.tools.all ?? []);
   let activeToolId = $derived(scene?.tools.activeToolId ?? null);
+  let pickHint = $derived(scene?.state.pickHint ?? null);
 
   function toolTitle(tool: (typeof toolbarTools)[number]): string {
     const shortcut = commands.shortcuts(tool.commandId)[0];
@@ -67,6 +70,21 @@
   <ContextMenu>
     <PixiViewportComponent onviewport={handleViewport} />
   </ContextMenu>
+  {#if pickHint}
+    <div
+      class="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center"
+    >
+      <div
+        class="flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground shadow-md"
+        in:fly={{ y: -8, duration: 110, easing: cubicOut }}
+        out:fly={{ y: -8, duration: 80, easing: cubicIn }}
+      >
+        <span class="size-1.5 animate-pulse rounded-full bg-foreground"></span>
+        <span>{pickHint}</span>
+        <span class="text-muted-foreground">· Esc to cancel</span>
+      </div>
+    </div>
+  {/if}
   <div
     class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 rounded-xl bg-card p-2 shadow-lg ring-1 ring-foreground/10"
   >

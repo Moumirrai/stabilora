@@ -5,7 +5,11 @@ import {
   type SolveResult,
 } from '@stabilora/arcora';
 import { SpatialIndex } from '../spatial/SpatialIndex';
-import { hitTestPrecise, type HitResult } from '../spatial/hitTest';
+import {
+  hitTestPrecise,
+  type HitResult,
+  type PickEntity,
+} from '../spatial/hitTest';
 import { NodeMesh } from '../viewport/rendering/primitives/NodeMesh';
 import { InstancedBeamLineGroup } from '../viewport/rendering/primitives/InstancedBeamLineGroup';
 import { SupportMesh } from '../viewport/rendering/primitives/SupportMesh';
@@ -30,6 +34,7 @@ import {
   collectReactionInstances,
   type ReactionDatum,
 } from './supports/collectReactions';
+import { SceneState } from './SceneState.svelte';
 
 const EMPTY_VIEW_EXTENT = 20;
 const EMPTY_VIEW_BOUNDS = {
@@ -41,6 +46,18 @@ const EMPTY_VIEW_BOUNDS = {
 
 export interface SceneOptions {
   labels?: LabelLayerOptions;
+}
+
+export type PickEntityClass<T extends PickEntity = PickEntity> = abstract new (
+  ...args: never[]
+) => T;
+
+export interface PickRequest<T extends PickEntity = PickEntity> {
+  accept: readonly PickEntityClass<T>[];
+  onPick(entity: T): void;
+  onCancel?(): void;
+  cursor?: string;
+  hint?: string;
 }
 
 export class Scene {
@@ -68,10 +85,12 @@ export class Scene {
   private unsubSelection: () => void;
   readonly interaction: InteractionController;
   readonly tools: ToolManager;
+  readonly state = new SceneState();
 
   lastSolveMs = 0;
   private solveScheduled = false;
   private solveFrame = 0;
+  private pickRequest: PickRequest | null = null;
 
   // font load is cached; scene owns its label batch like the batches below
   static async create(
@@ -297,6 +316,50 @@ export class Scene {
     );
   }
 
+  get activePick(): PickRequest | null {
+    return this.pickRequest;
+  }
+
+  /**
+   * Request a one-shot entity pick from the viewport. The accepted entity
+   * classes determine both filtering and the `onPick` callback type.
+   */
+  startPick<T extends PickEntity>(request: PickRequest<T>): void {
+    if (this.pickRequest) this.cancelPick();
+    this.tools.setActive(SelectMoveTool.ID);
+    this.pickRequest = request;
+    if (request.cursor) this.viewport.setCursor(request.cursor);
+    this.state.pickHint = request.hint ?? null;
+  }
+
+  acceptsPick(hit: HitResult | undefined): hit is HitResult {
+    const request = this.pickRequest;
+    if (!request || !hit) return false;
+    return request.accept.some(
+      (EntityClass) => hit.entity instanceof EntityClass
+    );
+  }
+
+  completePick(hit: HitResult): void {
+    const request = this.pickRequest;
+    if (!request || !this.acceptsPick(hit)) return;
+    this.clearPick();
+    request.onPick(hit.entity);
+  }
+
+  cancelPick(): void {
+    const request = this.pickRequest;
+    if (!request) return;
+    this.clearPick();
+    request.onCancel?.();
+  }
+
+  private clearPick(): void {
+    this.pickRequest = null;
+    this.viewport.setCursor('');
+    this.state.pickHint = null;
+  }
+
   undo(): void {
     this.repository.undo();
   }
@@ -339,6 +402,7 @@ export class Scene {
   destroy(): void {
     if (this.solveScheduled) cancelAnimationFrame(this.solveFrame);
     this.solveScheduled = false;
+    this.cancelPick();
     this.tools.destroy();
     this.interaction.destroy();
     this.unsubSolve();

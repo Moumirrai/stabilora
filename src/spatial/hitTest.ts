@@ -1,8 +1,9 @@
-import type { Model, Element, Node } from '@stabilora/arcora';
+import { Node, type Model, type Element } from '@stabilora/arcora';
 import { SpatialItemType, type SpatialItem } from './ISpatialItem';
 import { distancePoint, distancePointSegment, type Vec2 } from './geometry';
 
-export type HitResult = { type: SpatialItemType; entity: Node | Element };
+export type PickEntity = Node | Element;
+export type HitResult = { entity: PickEntity };
 
 function hitNode(
   model: Model,
@@ -21,7 +22,7 @@ function hitNode(
       bestDist = dist;
     }
   }
-  return best ? { type: SpatialItemType.Node, entity: best } : undefined;
+  return best ? { entity: best } : undefined;
 }
 
 function hitElement(
@@ -44,7 +45,7 @@ function hitElement(
       bestDist = dist;
     }
   }
-  return best ? { type: SpatialItemType.Element, entity: best } : undefined;
+  return best ? { entity: best } : undefined;
 }
 
 export function hitTestPrecise(

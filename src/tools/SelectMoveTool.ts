@@ -1,8 +1,6 @@
-import type { Node } from '@stabilora/arcora';
-import { Transaction, UpdateNodeOperation } from '@stabilora/arcora';
+import { Node, Transaction, UpdateNodeOperation } from '@stabilora/arcora';
 import { MousePointer } from '@lucide/svelte';
 import { CommandId } from '../commands/commandIds';
-import { SpatialItemType } from '../spatial/ISpatialItem';
 import type { HitResult } from '../spatial/hitTest';
 import type { Scene } from '../scene/Scene';
 import type { ViewportPointerEvent } from '../viewport/ViewportEngine';
@@ -40,11 +38,17 @@ export class SelectMoveTool extends BaseTool {
   }
 
   onPointerMove({ hit }: ToolPointerEvent, ctx: ToolContext): void {
+    const pick = ctx.scene.activePick;
+    if (pick) {
+      ctx.scene.selection.setHovered(
+        ctx.scene.acceptsPick(hit) ? hit.entity : null
+      );
+      if (pick.cursor) ctx.scene.viewport.setCursor(pick.cursor);
+      return;
+    }
     if (this.drag) return; // keep 'grabbing' for the whole drag
     ctx.scene.selection.setHovered(hit?.entity ?? null);
-    ctx.scene.viewport.setCursor(
-      hit?.type === SpatialItemType.Node ? 'move' : ''
-    );
+    ctx.scene.viewport.setCursor(hit?.entity instanceof Node ? 'move' : '');
   }
 
   onPointerLeave(_e: ViewportPointerEvent, ctx: ToolContext): void {
@@ -52,6 +56,10 @@ export class SelectMoveTool extends BaseTool {
   }
 
   onLeftClick({ hit, event: e }: ToolPointerEvent, ctx: ToolContext): void {
+    if (ctx.scene.activePick) {
+      if (ctx.scene.acceptsPick(hit)) ctx.scene.completePick(hit);
+      return;
+    }
     this.applySelection(ctx.scene, e, hit);
   }
 
@@ -59,9 +67,10 @@ export class SelectMoveTool extends BaseTool {
     { hit, event: e, button, origin }: ToolDragEvent,
     ctx: ToolContext
   ): void {
+    if (ctx.scene.activePick) return;
     if (button !== 0 || this.modified(e)) return;
-    if (hit?.type !== SpatialItemType.Node) return;
-    const node = hit.entity as Node;
+    if (!hit || !(hit.entity instanceof Node)) return;
+    const node = hit.entity;
     const { scene } = ctx;
     if (!scene.selection.isSelected(node.id)) scene.selection.selectOnly(node);
     this.drag = {
@@ -85,15 +94,13 @@ export class SelectMoveTool extends BaseTool {
     const { scene } = ctx;
     if (!drag?.position) {
       ctx.setStatus(ToolStatus.Idle);
-      scene.viewport.setCursor(
-        hit?.type === SpatialItemType.Node ? 'move' : ''
-      );
+      scene.viewport.setCursor(hit?.entity instanceof Node ? 'move' : '');
       return;
     }
     this.applyMove(scene, drag.nodeId, drag.startPos); // restore so commit snapshots the true original
     this.commitMove(scene, drag.nodeId, drag.position);
     ctx.setStatus(ToolStatus.Idle);
-    scene.viewport.setCursor(hit?.type === SpatialItemType.Node ? 'move' : '');
+    scene.viewport.setCursor(hit?.entity instanceof Node ? 'move' : '');
   }
 
   onPointerCancel(_e: ViewportPointerEvent, ctx: ToolContext): void {
@@ -101,6 +108,10 @@ export class SelectMoveTool extends BaseTool {
   }
 
   onEscape(ctx: ToolContext): boolean {
+    if (ctx.scene.activePick) {
+      ctx.scene.cancelPick();
+      return true;
+    }
     if (!this.drag) return false;
     this.reset(ctx);
     return true;
