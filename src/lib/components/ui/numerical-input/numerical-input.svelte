@@ -2,13 +2,15 @@
   import { type VariantProps, tv } from 'tailwind-variants';
 
   export const numericalInputVariants = tv({
-    base: 'group/numerical-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 relative flex w-full items-center overflow-hidden border bg-clip-padding font-medium outline-none transition-colors select-none focus-visible:ring-3 aria-invalid:ring-3 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+    base: 'group/numerical-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 relative flex w-full items-center overflow-hidden border bg-clip-padding font-medium outline-none transition-colors select-none focus-visible:ring-3 aria-invalid:ring-3 data-disabled:pointer-events-none data-disabled:text-muted-foreground data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
     variants: {
       variant: {
         default: 'bg-primary text-primary-foreground border-transparent',
         outline:
           'border-border bg-background text-foreground hover:bg-muted dark:bg-input/30 dark:border-input dark:hover:bg-input/50',
         secondary: 'bg-secondary text-secondary-foreground border-transparent',
+        selected:
+          'bg-neutral-600 text-white hover:bg-neutral-500 dark:bg-neutral-600 dark:text-white dark:hover:bg-neutral-500',
         ghost: 'border-transparent hover:bg-muted dark:hover:bg-muted/50',
         destructive:
           'bg-destructive/10 text-destructive border-transparent dark:bg-destructive/20',
@@ -195,12 +197,9 @@
     if (!dragging || !event.isPrimary) return;
     const delta = event.clientX - dragStartX;
     dragMoved = Math.max(dragMoved, Math.abs(delta));
-    const fine = fineStep ?? step;
-    const snapTo = event.shiftKey ? fine : step;
-    const increment = event.shiftKey
-      ? fine
-      : (dragStep ?? step) * dragSensitivity;
-    commit(snap(dragStartValue + delta * increment, snapTo));
+    const baseStep = event.shiftKey ? (fineStep ?? step) : (dragStep ?? step);
+    const increment = baseStep * dragSensitivity;
+    commit(snap(dragStartValue + delta * increment, baseStep));
   }
 
   function onPointerUp(event: PointerEvent) {

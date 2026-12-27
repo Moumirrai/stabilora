@@ -91,19 +91,21 @@ describe('ToolManager', () => {
     expect(manager.activeToolId).toBe(staged.id);
     expect(manager.busy).toBe(true);
 
-    manager.escape();
+    expect(manager.escape()).toBe(true);
     expect(staged.remaining).toBe(1);
     expect(manager.activeToolId).toBe(staged.id);
     expect(manager.busy).toBe(true);
 
-    manager.escape();
+    expect(manager.escape()).toBe(true);
     expect(staged.remaining).toBe(0);
     expect(manager.activeToolId).toBe(staged.id);
     expect(manager.busy).toBe(false);
 
-    manager.escape();
+    expect(manager.escape()).toBe(true);
     expect(manager.activeToolId).toBe('select-move');
     expect(manager.busy).toBe(false);
+
+    expect(manager.escape()).toBe(false);
   });
 
   it('resets pending state when switching tools', () => {

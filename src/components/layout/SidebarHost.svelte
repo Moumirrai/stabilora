@@ -1,11 +1,17 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { tick } from 'svelte';
-  import Button from '$lib/components/ui/button/button.svelte';
+  import { Button } from '$lib/components/ui/button/index.js';
   import Maximize2Icon from '@lucide/svelte/icons/maximize-2';
   import { cn } from '$lib/utils.js';
   import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '../../config/config';
   import { config } from '../../config/config.svelte';
+  import { app } from '../../app/App';
+  import {
+    ALL_REPOSITORY_KINDS,
+    sceneStore,
+  } from '../../app/SceneStore.svelte';
+  import { readSelection } from '../../inspector/selection';
   import Sidebar from './Sidebar.svelte';
 
   let { children }: { children: Snippet } = $props();
@@ -43,6 +49,28 @@
     if (sidebarResizing) return;
     config.app.sidebar.docked = mode === 'docked';
     config.app.sidebar.width = pendingRestoreWidth ?? sidebarWidth;
+  });
+
+  const selection = $derived.by(() => {
+    void sceneStore.selectionVersion();
+    void sceneStore.version(ALL_REPOSITORY_KINDS);
+    return readSelection(app.scene);
+  });
+  const hasSelection = $derived(selection.length > 0);
+
+  let wasSelecting = false;
+
+  $effect(() => {
+    const selecting = hasSelection;
+    if (selecting === wasSelecting) return;
+    wasSelecting = selecting;
+
+    if (selecting) {
+      if (mode !== 'docked') mode = 'floating';
+      return;
+    }
+
+    closeFloatingIfInactive();
   });
 
   function blurSidebarFocus() {
@@ -104,7 +132,7 @@
             dragAnimatedMargin = true;
             sidebarWidth = SIDEBAR_MIN_WIDTH;
             blurSidebarFocus();
-            mode = 'hidden';
+            mode = hasSelection ? 'floating' : 'hidden';
             floatingHovering = false;
           }
           return;
@@ -166,25 +194,27 @@
     if (mode === 'floating') mode = 'hidden';
   }
 
+  function canCloseFloating() {
+    return (
+      !hasSelection && !floatingHovering && !floatingPressed && !sidebarResizing
+    );
+  }
+
+  function closeFloatingIfInactive() {
+    if (canCloseFloating() && !hasEditableFocus()) closeFloatingSidebar();
+  }
+
   function handleFloatingLeave() {
     floatingHovering = false;
-    if (!floatingPressed && !sidebarResizing && !hasEditableFocus()) {
-      closeFloatingSidebar();
-    }
+    closeFloatingIfInactive();
   }
 
   function handleFloatingFocusOut() {
     window.setTimeout(() => {
       if (mode !== 'floating') return;
-      if (
-        floatingHovering ||
-        floatingPressed ||
-        sidebarResizing ||
-        sidebarRef?.contains(document.activeElement)
-      ) {
+      if (!canCloseFloating() || sidebarRef?.contains(document.activeElement))
         return;
-      }
-      mode = 'hidden';
+      closeFloatingSidebar();
     }, 0);
   }
 
@@ -195,9 +225,7 @@
       'pointerup',
       () => {
         floatingPressed = false;
-        if (!floatingHovering && !sidebarResizing && !hasEditableFocus()) {
-          closeFloatingSidebar();
-        }
+        closeFloatingIfInactive();
       },
       { once: true }
     );
@@ -257,6 +285,7 @@
 
   function handleWindowKeyDown(event: KeyboardEvent) {
     if (event.key !== 'Escape' || mode !== 'floating') return;
+    if (hasSelection) return;
     blurSidebarFocus();
     mode = 'hidden';
     floatingHovering = false;
@@ -331,11 +360,10 @@
         onkeydown={handleResizerKeyDown}
         ondblclick={toggleSidebar}
       ></div>
-      <Sidebar class="w-full h-full overflow-y-auto" />
+      <Sidebar class="w-full h-full" {selection} />
       {#if !isDocked}
         <Button
           variant="outline"
-          size="icon-xs"
           onclick={dockSidebar}
           aria-label="Dock sidebar"
           title="Dock sidebar"

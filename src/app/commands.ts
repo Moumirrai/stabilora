@@ -201,7 +201,7 @@ commands.register({
   title: 'Cancel',
   shortcut: 'Escape',
   isEnabled: () => Boolean(app.scene),
-  run: () => app.scene?.tools.escape(),
+  run: () => app.scene?.cancelInteraction(),
 });
 
 export function registerToolCommands(scene: Scene): () => void {

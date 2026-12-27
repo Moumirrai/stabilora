@@ -158,6 +158,10 @@
 	--sidebar-ring: oklch(0.556 0 0);
 }
 
+@theme {
+	--text-sm: 0.8125rem;
+}
+
 @theme inline {
 	--font-mono: 'JetBrains Mono Variable', monospace;
 	--font-heading: 'Source Sans 3 Variable', sans-serif;

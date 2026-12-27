@@ -354,6 +354,15 @@ export class Scene {
     request.onCancel?.();
   }
 
+  cancelInteraction(): void {
+    if (this.pickRequest) {
+      this.cancelPick();
+      return;
+    }
+    if (this.tools.escape()) return;
+    this.selection.clearSelection();
+  }
+
   private clearPick(): void {
     this.pickRequest = null;
     this.viewport.setCursor('');

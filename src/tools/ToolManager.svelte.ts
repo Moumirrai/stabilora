@@ -117,9 +117,10 @@ export class ToolManager {
   }
 
   /** Cancel one pending interaction step; when idle return to the default tool. */
-  escape(): void {
-    if (this.active?.onEscape(this.ctx)) return;
-    this.setActive(this.defaultToolId);
+  escape(): boolean {
+    if (this.active?.onEscape(this.ctx)) return true;
+    if (this.activeToolId === this.defaultToolId) return false;
+    return this.setActive(this.defaultToolId);
   }
 
   setEnabled(id: string, enabled: boolean): void {

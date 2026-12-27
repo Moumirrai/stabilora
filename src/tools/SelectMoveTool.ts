@@ -108,10 +108,6 @@ export class SelectMoveTool extends BaseTool {
   }
 
   onEscape(ctx: ToolContext): boolean {
-    if (ctx.scene.activePick) {
-      ctx.scene.cancelPick();
-      return true;
-    }
     if (!this.drag) return false;
     this.reset(ctx);
     return true;
