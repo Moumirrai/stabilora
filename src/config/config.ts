@@ -16,6 +16,15 @@ export interface UnitsConfig {
   pressure: PressureUnit;
 }
 
+export function unitsEqual(a: UnitsConfig, b: UnitsConfig): boolean {
+  return (
+    a.length === b.length &&
+    a.force === b.force &&
+    a.moment === b.moment &&
+    a.pressure === b.pressure
+  );
+}
+
 export interface SidebarConfig {
   docked: boolean;
   width: number;

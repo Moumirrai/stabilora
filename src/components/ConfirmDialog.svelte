@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Dialog from '$lib/components/ui/dialog';
-  import { Button } from '$lib/components/ui/button';
+  import { Button } from '$lib/components/ui/button/index.js';
   import { confirmDialog } from '../app/confirmDialog.svelte';
 </script>
 
@@ -10,24 +10,24 @@
     if (!open) confirmDialog.answer(false);
   }}
 >
-  <Dialog.Content showCloseButton={false}>
+  <Dialog.Content showCloseButton={false} class="p-7">
     <Dialog.Header>
-      <Dialog.Title class="text-lg">{confirmDialog.title}</Dialog.Title>
-      <Dialog.Description class="text-base">
+      <Dialog.Title>{confirmDialog.title}</Dialog.Title>
+      <Dialog.Description class="text-sm">
         {confirmDialog.description}
       </Dialog.Description>
     </Dialog.Header>
     <Dialog.Footer>
       <Button
+        size="lg"
         variant="secondary"
-        class="min-w-28"
         onclick={() => confirmDialog.answer(false)}
       >
         Cancel
       </Button>
       <Button
+        size="lg"
         variant="warning"
-        class="min-w-28"
         onclick={() => confirmDialog.answer(true)}
       >
         {confirmDialog.confirmLabel}

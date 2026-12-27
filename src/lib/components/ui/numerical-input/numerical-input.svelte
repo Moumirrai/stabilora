@@ -2,7 +2,7 @@
   import { type VariantProps, tv } from 'tailwind-variants';
 
   export const numericalInputVariants = tv({
-    base: 'group/numerical-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 relative flex h-8 w-full items-center overflow-hidden rounded-lg border bg-clip-padding text-sm font-medium outline-none transition-colors select-none focus-visible:ring-3 aria-invalid:ring-3 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+    base: 'group/numerical-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 relative flex w-full items-center overflow-hidden border bg-clip-padding font-medium outline-none transition-colors select-none focus-visible:ring-3 aria-invalid:ring-3 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
     variants: {
       variant: {
         default: 'bg-primary text-primary-foreground border-transparent',
@@ -14,10 +14,10 @@
           'bg-destructive/10 text-destructive border-transparent dark:bg-destructive/20',
       },
       size: {
-        default: 'h-8 gap-1.5',
-        xs: 'h-6 gap-1 rounded-[min(var(--radius-md),10px)] text-xs',
-        sm: 'h-7 gap-1 rounded-[min(var(--radius-md),12px)] text-[0.8rem]',
-        lg: 'h-9 gap-1.5',
+        default: 'h-6 gap-1 rounded-[min(var(--radius-md),10px)] text-sm',
+        xs: 'h-6 gap-1 rounded-[min(var(--radius-md),10px)] text-sm',
+        sm: 'h-6 gap-1 rounded-[min(var(--radius-md),10px)] text-sm',
+        lg: 'h-9 gap-1.5 rounded-lg text-sm',
       },
     },
     defaultVariants: {
@@ -55,6 +55,10 @@
     suffixClass = undefined,
     affixClass = 'opacity-60',
     showAffixesWhileEditing = true,
+    placeholder = '',
+    mixed = false,
+    ondragstart,
+    ondragend,
     disabled = false,
     class: className,
     variant = 'secondary',
@@ -77,6 +81,11 @@
     suffixClass?: string;
     affixClass?: string;
     showAffixesWhileEditing?: boolean;
+    /** Shown instead of the value while values differ (bulk edit). */
+    mixed?: boolean;
+    placeholder?: string;
+    ondragstart?: () => void;
+    ondragend?: () => void;
     disabled?: boolean;
     class?: string;
     variant?: NumericalInputVariant;
@@ -122,18 +131,22 @@
   function commit(next: number) {
     const previous = value;
     const clamped = clamp(next);
-    if (clamped === previous) return;
+    if (!mixed && clamped === previous) return;
     value = clamped;
     onchange?.(clamped, previous);
   }
 
   function nudge(direction: 1 | -1) {
+    if (mixed) {
+      startEditing();
+      return;
+    }
     commit(snap(value) + direction * step);
   }
 
   function startEditing(initial?: string) {
     if (disabled || editing) return;
-    inputValue = initial ?? formatEdit(value);
+    inputValue = initial ?? (mixed ? '' : formatEdit(value));
     editing = true;
     requestAnimationFrame(() => {
       inputRef?.focus();
@@ -164,6 +177,12 @@
     if (!event.isPrimary) return;
     if ((event.target as HTMLElement).closest('[data-numerical-input-button]'))
       return;
+    if (mixed) {
+      event.preventDefault();
+      startEditing();
+      return;
+    }
+    ondragstart?.();
     dragging = true;
     dragMoved = 0;
     dragStartX = event.clientX;
@@ -189,6 +208,7 @@
     dragging = false;
     if (containerRef?.hasPointerCapture(event.pointerId))
       containerRef.releasePointerCapture(event.pointerId);
+    ondragend?.();
     if (dragMoved < 3) startEditing();
   }
 
@@ -252,7 +272,7 @@
   aria-valuemin={Number.isFinite(min) ? min : undefined}
   aria-valuemax={Number.isFinite(max) ? max : undefined}
   style:touch-action="none"
-  style:cursor={editing ? 'text' : 'ew-resize'}
+  style:cursor={editing || mixed ? 'text' : 'ew-resize'}
   role="spinbutton"
 >
   <button
@@ -274,7 +294,7 @@
 
   <div
     class={cn(
-      'flex flex-1 items-center justify-center gap-0.5 px-7',
+      'flex flex-1 items-center justify-center gap-1.5 px-7',
       !editing && 'pointer-events-none'
     )}
   >
@@ -287,7 +307,8 @@
         bind:value={inputValue}
         {disabled}
         inputmode="decimal"
-        class="w-full min-w-0 bg-transparent text-center tabular-nums outline-none"
+        placeholder={mixed ? placeholder || 'Mixed' : undefined}
+        class="w-full min-w-0 bg-transparent text-center tabular-nums outline-none placeholder:italic"
         onkeydown={onKeydown}
         onpointerdown={(e) => e.stopPropagation()}
         onblur={() => stopEditing(true, false)}
@@ -299,7 +320,9 @@
       {#if prefix}
         <span class={cn(affixClass, prefixClass, 'shrink-0')}>{prefix}</span>
       {/if}
-      <span class="tabular-nums">{displayValue}</span>
+      <span class={cn('tabular-nums', mixed && 'italic text-muted-foreground')}>
+        {mixed ? placeholder || 'Mixed' : displayValue}
+      </span>
       {#if suffix}
         <span class={cn(affixClass, suffixClass, 'shrink-0')}>{suffix}</span>
       {/if}

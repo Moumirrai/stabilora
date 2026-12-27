@@ -1,8 +1,8 @@
 // multipliers from each unit to the SI base (m, N, Pa)
 export const LENGTH_UNITS = {
-  m: 1,
   mm: 0.001,
   cm: 0.01,
+  m: 1,
   km: 1000,
 } as const;
 

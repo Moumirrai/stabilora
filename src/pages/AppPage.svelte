@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import Button from '$lib/components/ui/button/button.svelte';
+  import { Button } from '$lib/components/ui/button/index.js';
   import {
     Tabs,
     TabsContent,
@@ -46,8 +46,9 @@
           <div class="relative overflow-hidden min-w-0 min-h-0 h-full">
             <StructuralEditor />
             <Button
+              variant={showPanel ? 'selected' : 'secondary'}
               onclick={() => (showPanel = !showPanel)}
-              class="absolute bottom-0 right-0 m-2"
+              class="absolute bottom-0 right-0 m-2 text-sm"
             >
               {showPanel ? 'Hide' : 'Show'} Panel
             </Button>

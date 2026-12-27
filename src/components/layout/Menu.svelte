@@ -1,10 +1,12 @@
 <script lang="ts">
   import * as Menubar from '$lib/components/ui/menubar';
-  import { Button } from '$lib/components/ui/button';
+  import { Button } from '$lib/components/ui/button/index.js';
   import { Separator } from '$lib/components/ui/separator';
   import { Undo, Redo, Code } from '@lucide/svelte';
   import * as Tooltip from '$lib/components/ui/tooltip';
   import { commands } from '../../app/commands';
+  import { app } from '../../app/App';
+  import { settingsDialog } from '../../app/settingsDialog.svelte';
   import { CommandId } from '../../commands/commandIds';
   import { formatShortcut } from '../../commands/shortcuts';
 
@@ -16,7 +18,7 @@
 
 <Menubar.Root class="rounded-none border-b border-none px-2">
   <Menubar.Menu>
-    <Menubar.Trigger class="font-bold">File</Menubar.Trigger>
+    <Menubar.Trigger>File</Menubar.Trigger>
     <Menubar.Content>
       <Menubar.Item
         disabled={!commands.isEnabled(CommandId.ProjectNew)}
@@ -50,7 +52,15 @@
         <Menubar.Shortcut>{shortcut(CommandId.ProjectSaveAs)}</Menubar.Shortcut>
       </Menubar.Item>
       <Menubar.Separator />
-      <Menubar.Item>Preferences</Menubar.Item>
+      <Menubar.Item
+        disabled={!app.project}
+        onclick={() => settingsDialog.show('project')}
+      >
+        Project settings
+      </Menubar.Item>
+      <Menubar.Item onclick={() => settingsDialog.show()}>
+        Settings
+      </Menubar.Item>
     </Menubar.Content>
   </Menubar.Menu>
   <Menubar.Menu>
@@ -83,7 +93,7 @@
           window
             .open('https://github.com/Moumirrai/stabilora/issues/new', '_blank')
             ?.focus()}
-        >New Github Issue<Menubar.Shortcut><Code size="16" /></Menubar.Shortcut
+        >New Github Issue<Menubar.Shortcut><Code size="14" /></Menubar.Shortcut
         ></Menubar.Item
       >
     </Menubar.Content>
@@ -95,7 +105,7 @@
         disabled={!commands.isEnabled(CommandId.EditUndo)}
         onclick={() => commands.run(CommandId.EditUndo)}
         variant="ghost"
-        class="px-2 h-7"><Undo size="16" /></Button
+        class="px-2"><Undo size="16" /></Button
       >
     </Tooltip.Trigger>
     <Tooltip.Content
@@ -108,7 +118,7 @@
         disabled={!commands.isEnabled(CommandId.EditRedo)}
         onclick={() => commands.run(CommandId.EditRedo)}
         variant="ghost"
-        class="px-2 h-7"
+        class="px-2"
       >
         <Redo size="16" />
       </Button>

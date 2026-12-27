@@ -1,7 +1,12 @@
 import { Model } from '@stabilora/arcora';
 import { toast } from 'svelte-sonner';
 import { config as appConfig } from '../config/config.svelte';
-import { createProjectConfig, type ProjectConfig } from '../config/config';
+import {
+  createProjectConfig,
+  unitsEqual,
+  type ProjectConfig,
+  type UnitsConfig,
+} from '../config/config';
 import type { Scene } from '../scene/Scene';
 import { Autosave } from './autosave';
 import { indexedDBAutosaveStorage } from './autosaveStorage';
@@ -99,6 +104,15 @@ export class CurrentProject {
     const trimmed = name.trim();
     if (!trimmed || trimmed === this.config.name) return;
     this.config = { ...this.config, name: trimmed };
+    this.isSaved = false;
+    void this.#autosave?.saveNow();
+  }
+
+  setUnits(units: UnitsConfig): void {
+    if (unitsEqual(units, this.config.units)) {
+      return;
+    }
+    this.config = { ...this.config, units: { ...units } };
     this.isSaved = false;
     void this.#autosave?.saveNow();
   }

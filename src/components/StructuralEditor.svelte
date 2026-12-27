@@ -1,12 +1,12 @@
 <script lang="ts">
   import PixiViewportComponent from './PixiViewportComponent.svelte';
-  import { Button } from '$lib/components/ui/button';
-  import * as Card from '$lib/components/ui/card/index.js';
+  import { Button } from '$lib/components/ui/button/index.js';
   import ContextMenu from './ContextMenu.svelte';
   import type { ViewportEngine } from '../viewport/ViewportEngine';
   import { Scene } from '../scene/Scene';
   import { app } from '../app/App';
   import { CurrentProject } from '../project/CurrentProject.svelte';
+  import { displaySettings } from '../config/displaySettings.svelte';
   import { buildFrame } from '../utils/DemoFrame';
   import { commands, registerToolCommands } from '../app/commands';
   import { formatShortcut } from '../commands/shortcuts';
@@ -40,6 +40,7 @@
       return () => {};
     }
 
+    displaySettings.apply(scene);
     const { project, restored } = await CurrentProject.create(scene);
     if (isCancelled()) {
       scene.destroy();
@@ -66,13 +67,14 @@
   <ContextMenu>
     <PixiViewportComponent onviewport={handleViewport} />
   </ContextMenu>
-  <Card.Root
-    class="absolute bottom-4 left-1/2 transform -translate-x-1/2 p-2 flex flex-row gap-2"
+  <div
+    class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 rounded-xl bg-card p-2 shadow-lg ring-1 ring-foreground/10"
   >
     {#each toolbarTools as tool (tool.id)}
       <Button
-        variant={activeToolId === tool.id ? 'default' : 'ghost'}
+        variant={activeToolId === tool.id ? 'highlight' : 'ghost'}
         size="icon"
+        class="size-8 rounded-lg"
         disabled={!scene?.tools.isToolEnabled(tool.id)}
         title={toolTitle(tool)}
         aria-label={tool.label}
@@ -83,5 +85,5 @@
         {/if}
       </Button>
     {/each}
-  </Card.Root>
+  </div>
 </div>

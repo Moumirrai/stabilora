@@ -666,7 +666,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   bind:this={scrollEl}
-  class="table-scroll h-full w-full overflow-x-auto overflow-y-scroll text-sm select-none"
+  class="table-scroll h-full w-full overflow-x-auto overflow-y-scroll text-xs select-none"
   oncopy={onCopy}
 >
   <div
