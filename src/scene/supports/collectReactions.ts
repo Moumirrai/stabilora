@@ -42,12 +42,22 @@ export function collectReactionInstances(
     if (bc.dirichlet === undefined) continue;
 
     const rot = bc.rotation;
-    const localX: Point2 = { x: Math.cos(rot), z: Math.sin(rot) };
-    const localY: Point2 = { x: -Math.sin(rot), z: Math.cos(rot) };
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
+    const localX: Point2 = { x: c, z: s };
+    const localY: Point2 = { x: -s, z: c };
+
+    // arcora returns reactions in global coordinates
+    const globalX = reactions[dofIndex.indexlOf(bc.nodeId, Dof.Ux)] ?? 0;
+    const globalZ = reactions[dofIndex.indexlOf(bc.nodeId, Dof.Uz)] ?? 0;
+    const localValues: Record<(typeof FORCE_DOFS)[number], number> = {
+      [Dof.Ux]: c * globalX + s * globalZ,
+      [Dof.Uz]: -s * globalX + c * globalZ,
+    };
 
     for (const dof of FORCE_DOFS) {
       if (bc.dirichlet[dof] === undefined) continue;
-      const value = reactions[dofIndex.indexlOf(bc.nodeId, dof)] ?? 0;
+      const value = localValues[dof];
       if (!isFiniteReaction(value, forceEpsilon)) continue;
       const axis = dof === Dof.Ux ? localX : localY;
       out.push({

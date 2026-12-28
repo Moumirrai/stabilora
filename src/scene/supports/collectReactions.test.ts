@@ -95,6 +95,42 @@ describe('collectReactionInstances', () => {
     expect(out[1].z).toBe(0);
   });
 
+  it('projects global reactions onto rotated support axes', () => {
+    const m = model();
+    m.boundaryConditions.set('a', {
+      nodeId: 'a',
+      rotation: Math.PI / 2,
+      dirichlet: { 0: 0, 1: 0 },
+    });
+    // local Ux = (0, 1), local Uz = (-1, 0); global (+10, 0) projects to
+    // local Uz = -10.
+    const reactions = new Float64Array([10, 0, 0, 0, 0, 0]);
+    const out = collectReactionInstances(m, dofIndex(['a']), reactions);
+    expect(out).toHaveLength(1);
+    expect(out[0].dof).toBe(1);
+    expect(out[0].value).toBeCloseTo(-10);
+    // Arrow points opposite the reaction, along global -x.
+    expect(out[0].angle).toBeCloseTo(Math.PI / 2);
+  });
+
+  it('projects a rotated roller using both global components', () => {
+    const m = model();
+    const rot = Math.PI / 6;
+    m.boundaryConditions.set('a', {
+      nodeId: 'a',
+      rotation: rot,
+      dirichlet: { 1: 0 },
+    });
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
+    // Pure local Uz reaction of 20 in global coordinates.
+    const reactions = new Float64Array([-20 * s, 20 * c, 0, 0, 0, 0]);
+    const out = collectReactionInstances(m, dofIndex(['a']), reactions);
+    expect(out).toHaveLength(1);
+    expect(out[0].dof).toBe(1);
+    expect(out[0].value).toBeCloseTo(20);
+  });
+
   it('skips boundary conditions on missing nodes', () => {
     const m = model();
     m.boundaryConditions.set('zz', {

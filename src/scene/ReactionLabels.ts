@@ -19,10 +19,10 @@ const LABEL_MARGIN_PX = 10;
 
 function formatReaction(value: number, dof: Dof): string {
   if (dof === Dof.Ry) {
-    const v = units.moment.toDisplay(value);
+    const v = Math.abs(units.moment.toDisplay(value));
     return `${v.toFixed(units.precision)} ${units.moment.unit}`;
   }
-  const v = units.force.toDisplay(value);
+  const v = Math.abs(units.force.toDisplay(value));
   return `${v.toFixed(units.precision)} ${units.force.unit}`;
 }
 
