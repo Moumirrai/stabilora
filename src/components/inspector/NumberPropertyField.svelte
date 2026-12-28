@@ -120,6 +120,7 @@
     mixed={property.mixed}
     placeholder="Mixed"
     precision={units.precision}
+    dragSensitivity={0.3}
     {step}
     {fineStep}
     {dragStep}
