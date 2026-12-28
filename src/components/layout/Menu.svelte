@@ -4,6 +4,7 @@
   import { Separator } from '$lib/components/ui/separator';
   import { Undo, Redo, Code } from '@lucide/svelte';
   import * as Tooltip from '$lib/components/ui/tooltip';
+  import { Kbd } from '$lib/components/ui/kbd';
   import { commands } from '../../app/commands';
   import { app } from '../../app/App';
   import { settingsDialog } from '../../app/settingsDialog.svelte';
@@ -117,32 +118,46 @@
     </Menubar.Content>
   </Menubar.Menu>
   <Separator orientation="vertical" class="h-5" />
-  <Tooltip.Root delayDuration={0}>
-    <Tooltip.Trigger id="undo_tooltip">
-      <Button
-        disabled={!commands.isEnabled(CommandId.EditUndo)}
-        onclick={() => commands.run(CommandId.EditUndo)}
-        variant="ghost"
-        class="px-2"><Undo size="16" /></Button
-      >
+  <Tooltip.Root>
+    <Tooltip.Trigger>
+      {#snippet child({ props })}
+        <Button
+          {...props}
+          disabled={!commands.isEnabled(CommandId.EditUndo)}
+          onclick={() => commands.run(CommandId.EditUndo)}
+          variant="ghost"
+          class="px-2"
+        >
+          <Undo size="16" />
+        </Button>
+      {/snippet}
     </Tooltip.Trigger>
-    <Tooltip.Content
-      ><p>Undo ({shortcut(CommandId.EditUndo)})</p></Tooltip.Content
-    >
+    <Tooltip.Content>
+      Undo
+      {#if shortcut(CommandId.EditUndo)}
+        <Kbd>{shortcut(CommandId.EditUndo)}</Kbd>
+      {/if}
+    </Tooltip.Content>
   </Tooltip.Root>
-  <Tooltip.Root delayDuration={0}>
-    <Tooltip.Trigger id="redo_tooltip">
-      <Button
-        disabled={!commands.isEnabled(CommandId.EditRedo)}
-        onclick={() => commands.run(CommandId.EditRedo)}
-        variant="ghost"
-        class="px-2"
-      >
-        <Redo size="16" />
-      </Button>
+  <Tooltip.Root>
+    <Tooltip.Trigger>
+      {#snippet child({ props })}
+        <Button
+          {...props}
+          disabled={!commands.isEnabled(CommandId.EditRedo)}
+          onclick={() => commands.run(CommandId.EditRedo)}
+          variant="ghost"
+          class="px-2"
+        >
+          <Redo size="16" />
+        </Button>
+      {/snippet}
     </Tooltip.Trigger>
-    <Tooltip.Content
-      ><p>Redo ({shortcut(CommandId.EditRedo)})</p></Tooltip.Content
-    >
+    <Tooltip.Content>
+      Redo
+      {#if shortcut(CommandId.EditRedo)}
+        <Kbd>{shortcut(CommandId.EditRedo)}</Kbd>
+      {/if}
+    </Tooltip.Content>
   </Tooltip.Root>
 </Menubar.Root>

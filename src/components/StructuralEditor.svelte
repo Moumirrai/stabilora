@@ -3,6 +3,8 @@
   import { fly } from 'svelte/transition';
   import { cubicIn, cubicOut } from 'svelte/easing';
   import { Button } from '$lib/components/ui/button/index.js';
+  import * as Tooltip from '$lib/components/ui/tooltip';
+  import { Kbd } from '$lib/components/ui/kbd';
   import ContextMenu from './ContextMenu.svelte';
   import type { ViewportEngine } from '../viewport/ViewportEngine';
   import { Scene } from '../scene/Scene';
@@ -44,11 +46,9 @@
     current.requestRender();
   });
 
-  function toolTitle(tool: (typeof toolbarTools)[number]): string {
+  function toolShortcut(tool: (typeof toolbarTools)[number]): string {
     const shortcut = commands.shortcuts(tool.commandId)[0];
-    return shortcut
-      ? `${tool.label} (${formatShortcut(shortcut)})`
-      : tool.label;
+    return shortcut ? formatShortcut(shortcut) : '';
   }
 
   function loadModel() {
@@ -115,19 +115,32 @@
     class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 rounded-xl bg-card p-2 shadow-lg ring-1 ring-foreground/10"
   >
     {#each toolbarTools as tool (tool.id)}
-      <Button
-        variant={activeToolId === tool.id ? 'highlight' : 'ghost'}
-        size="icon"
-        class="size-8 rounded-lg"
-        disabled={!scene?.tools.isToolEnabled(tool.id)}
-        title={toolTitle(tool)}
-        aria-label={tool.label}
-        onclick={() => commands.run(tool.commandId)}
-      >
-        {#if tool.icon}
-          <tool.icon class="h-4 w-4" />
-        {/if}
-      </Button>
+      {@const shortcut = toolShortcut(tool)}
+      <Tooltip.Root>
+        <Tooltip.Trigger>
+          {#snippet child({ props })}
+            <Button
+              {...props}
+              variant={activeToolId === tool.id ? 'highlight' : 'ghost'}
+              size="icon"
+              class="size-10 rounded-lg"
+              disabled={!scene?.tools.isToolEnabled(tool.id)}
+              aria-label={tool.label}
+              onclick={() => commands.run(tool.commandId)}
+            >
+              {#if tool.icon}
+                <tool.icon class="h-5 w-5" />
+              {/if}
+            </Button>
+          {/snippet}
+        </Tooltip.Trigger>
+        <Tooltip.Content side="top" sideOffset={6}>
+          {tool.label}
+          {#if shortcut}
+            <Kbd>{shortcut}</Kbd>
+          {/if}
+        </Tooltip.Content>
+      </Tooltip.Root>
     {/each}
   </div>
 </div>
