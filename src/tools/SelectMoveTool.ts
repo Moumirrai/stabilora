@@ -38,6 +38,7 @@ export class SelectMoveTool extends BaseTool {
   }
 
   onPointerMove({ hit }: ToolPointerEvent, ctx: ToolContext): void {
+    if (ctx.scene.isBoxSelecting) return;
     const pick = ctx.scene.activePick;
     if (pick) {
       ctx.scene.selection.setHovered(
@@ -52,7 +53,9 @@ export class SelectMoveTool extends BaseTool {
   }
 
   onPointerLeave(_e: ViewportPointerEvent, ctx: ToolContext): void {
-    if (!this.drag) ctx.scene.selection.setHovered(null);
+    if (!this.drag && !ctx.scene.isBoxSelecting) {
+      ctx.scene.selection.setHovered(null);
+    }
   }
 
   onLeftClick({ hit, event: e }: ToolPointerEvent, ctx: ToolContext): void {
@@ -60,47 +63,66 @@ export class SelectMoveTool extends BaseTool {
       if (ctx.scene.acceptsPick(hit)) ctx.scene.completePick(hit);
       return;
     }
-    this.applySelection(ctx.scene, e, hit);
+    ctx.scene.selection.applySelection(hit ? [hit.entity] : [], e);
   }
 
   onDragStart(
     { hit, event: e, button, origin }: ToolDragEvent,
     ctx: ToolContext
   ): void {
-    if (ctx.scene.activePick) return;
-    if (button !== 0 || this.modified(e)) return;
-    if (!hit || !(hit.entity instanceof Node)) return;
-    const node = hit.entity;
+    if (button !== 0) return;
     const { scene } = ctx;
-    if (!scene.selection.isSelected(node.id)) scene.selection.selectOnly(node);
-    this.drag = {
-      nodeId: node.id,
-      startPos: { x: node.pos.x, z: node.pos.z },
-      position: null,
-    };
-    ctx.setStatus(ToolStatus.Busy);
-    scene.viewport.setCursor('grabbing');
-    this.move(scene, origin, e);
+    const pick = scene.activePick;
+    if (pick) {
+      if (!pick.multiple) return;
+      this.startBoxSelect(ctx, origin, e);
+      return;
+    }
+    if (!this.modified(e) && hit?.entity instanceof Node) {
+      const node = hit.entity;
+      if (!scene.selection.isSelected(node.id)) {
+        scene.selection.selectOnly(node);
+      }
+      this.drag = {
+        nodeId: node.id,
+        startPos: { x: node.pos.x, z: node.pos.z },
+        position: null,
+      };
+      ctx.setStatus(ToolStatus.Busy);
+      scene.viewport.setCursor('grabbing');
+      this.move(scene, origin, e);
+      return;
+    }
+    this.startBoxSelect(ctx, origin, e);
   }
 
   onDragMove({ origin, event: e }: ToolDragEvent, ctx: ToolContext): void {
+    if (ctx.scene.isBoxSelecting) {
+      ctx.scene.updateBoxSelection(e.screen, e.world, e.shiftKey);
+      return;
+    }
     if (!this.drag) return;
     this.move(ctx.scene, origin, e);
   }
 
-  onDragEnd({ hit }: ToolDragEvent, ctx: ToolContext): void {
+  onDragEnd({ hit, event: e }: ToolDragEvent, ctx: ToolContext): void {
+    const { scene } = ctx;
+    if (scene.isBoxSelecting) {
+      scene.finishBoxSelection(e);
+      ctx.setStatus(ToolStatus.Idle);
+      return;
+    }
     const drag = this.drag;
     this.drag = null;
-    const { scene } = ctx;
     if (!drag?.position) {
       ctx.setStatus(ToolStatus.Idle);
-      scene.viewport.setCursor(hit?.entity instanceof Node ? 'move' : '');
+      this.syncCursor(scene, hit);
       return;
     }
     this.applyMove(scene, drag.nodeId, drag.startPos); // restore so commit snapshots the true original
     this.commitMove(scene, drag.nodeId, drag.position);
     ctx.setStatus(ToolStatus.Idle);
-    scene.viewport.setCursor(hit?.entity instanceof Node ? 'move' : '');
+    this.syncCursor(scene, hit);
   }
 
   onPointerCancel(_e: ViewportPointerEvent, ctx: ToolContext): void {
@@ -108,19 +130,53 @@ export class SelectMoveTool extends BaseTool {
   }
 
   onEscape(ctx: ToolContext): boolean {
+    if (ctx.scene.isBoxSelecting) {
+      ctx.scene.cancelBoxSelection();
+      ctx.setStatus(ToolStatus.Idle);
+      return true;
+    }
     if (!this.drag) return false;
     this.reset(ctx);
     return true;
   }
 
   reset(ctx: ToolContext): void {
+    ctx.scene.cancelBoxSelection();
     const drag = this.drag;
     this.drag = null;
     if (drag?.position) {
       this.applyMove(ctx.scene, drag.nodeId, drag.startPos); // undo history untouched
     }
-    ctx.scene.viewport.setCursor('');
+    this.syncCursor(ctx.scene, undefined);
     super.reset(ctx);
+  }
+
+  private startBoxSelect(
+    ctx: ToolContext,
+    origin: {
+      screen: { x: number; y: number };
+      world: { x: number; y: number };
+    },
+    e: ViewportPointerEvent
+  ): void {
+    ctx.scene.startBoxSelection(
+      origin,
+      {
+        screen: e.screen,
+        world: e.world,
+      },
+      e.shiftKey
+    );
+    ctx.setStatus(ToolStatus.Busy);
+  }
+
+  private syncCursor(scene: Scene, hit: HitResult | undefined): void {
+    const pick = scene.activePick;
+    if (pick) {
+      scene.viewport.setCursor(pick.cursor ?? '');
+      return;
+    }
+    scene.viewport.setCursor(hit?.entity instanceof Node ? 'move' : '');
   }
 
   private move(
@@ -170,22 +226,5 @@ export class SelectMoveTool extends BaseTool {
 
   private modified(e: ViewportPointerEvent): boolean {
     return e.ctrlKey || e.shiftKey || e.metaKey;
-  }
-
-  private applySelection(
-    scene: Scene,
-    e: ViewportPointerEvent,
-    hit: HitResult | undefined
-  ): void {
-    const selection = scene.selection;
-    if (!hit) {
-      if (!this.modified(e)) selection.clearSelection();
-    } else if (e.ctrlKey || e.metaKey) {
-      selection.selectAdd(hit.entity);
-    } else if (e.shiftKey) {
-      selection.selectRemove(hit.entity);
-    } else {
-      selection.selectOnly(hit.entity);
-    }
   }
 }

@@ -1,9 +1,10 @@
-import { Application, Container, Rectangle, Ticker } from 'pixi.js';
+import { Application, Container, Graphics, Rectangle, Ticker } from 'pixi.js';
 import { CameraController, type CameraConfig } from './CameraController';
 import { DotGridMesh } from './rendering/primitives/DotGridMesh';
 import type { CameraState } from './CameraController';
 import { ViewportUniforms } from './rendering/primitives/ViewportUniforms';
 import { EventEmitter } from '../utils/EventEmitter';
+import type { BoxSelectionMode } from '../scene/boxSelection';
 
 export type ViewportCaptureBounds = {
   minX: number;
@@ -27,6 +28,7 @@ export type ViewportCaptureOptions = {
 
 const CAPTURE_SIZE = 1024;
 const CAPTURE_SAFETY_PADDING = 20;
+const SELECTION_BOX_FADE_MS = 160;
 
 export interface ViewportEngineOptions {
   camera?: CameraConfig;
@@ -64,6 +66,8 @@ export class ViewportEngine {
   public cameraUnsubscriber: () => void;
 
   public grid: DotGridMesh;
+  private selectionBoxGraphic: Graphics;
+  private selectionBoxFadeStart: number | null = null;
 
   // emitted before every viewport render
   public readonly onBeforeRender = new EventEmitter<void>();
@@ -99,6 +103,10 @@ export class ViewportEngine {
     this.screenContainer = new Container();
     this.screenContainer.label = 'screenLayer';
     this.app.stage.addChild(this.screenContainer);
+
+    this.selectionBoxGraphic = new Graphics();
+    this.selectionBoxGraphic.visible = false;
+    this.screenContainer.addChild(this.selectionBoxGraphic);
 
     // initialize camera
     this.camera = new CameraController(
@@ -149,6 +157,7 @@ export class ViewportEngine {
 
   private render(): void {
     if (this.destroyed) return;
+    this.advanceSelectionBoxFade();
     try {
       this.onBeforeRender.emit();
     } finally {
@@ -426,9 +435,67 @@ export class ViewportEngine {
     this.camera.setBaseCursor(style ?? '');
   }
 
+  public setSelectionBox(
+    rect: { x: number; y: number; width: number; height: number } | null,
+    mode: BoxSelectionMode = 'touch'
+  ): void {
+    const g = this.selectionBoxGraphic;
+    if (!rect) {
+      this.fadeSelectionBox();
+      return;
+    }
+
+    this.selectionBoxFadeStart = null;
+    g.clear();
+    g.alpha = 1;
+    if (this.screenContainer.children.at(-1) !== g) {
+      this.screenContainer.addChild(g);
+    }
+    g.visible = true;
+    const { x, y, width, height } = rect;
+    const color = 0xffcc00;
+    const radius = Math.min(6, width / 2, height / 2);
+
+    g.roundRect(x, y, width, height, radius);
+    g.fill({ color, alpha: 0.12 });
+
+    if (mode === 'touch') {
+      g.roundRect(x, y, width, height, radius);
+    } else {
+      drawDashedRoundedRect(g, x, y, width, height, radius);
+    }
+    g.stroke({ width: 1, color, alpha: 1 });
+    this.requestRender();
+  }
+
+  private fadeSelectionBox(): void {
+    const g = this.selectionBoxGraphic;
+    if (!g.visible || this.selectionBoxFadeStart !== null) return;
+    this.selectionBoxFadeStart = performance.now();
+    this.requestRender();
+  }
+
+  private advanceSelectionBoxFade(): void {
+    if (this.selectionBoxFadeStart === null) return;
+    const t = Math.min(
+      1,
+      (performance.now() - this.selectionBoxFadeStart) / SELECTION_BOX_FADE_MS
+    );
+    const g = this.selectionBoxGraphic;
+    g.alpha = (1 - t) * (1 - t);
+    if (t < 1) {
+      this.requestRender();
+    } else {
+      this.selectionBoxFadeStart = null;
+      g.visible = false;
+      g.alpha = 1;
+    }
+  }
+
   public destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.selectionBoxFadeStart = null;
 
     const canvas = this.app.canvas as HTMLCanvasElement;
     canvas.removeEventListener('pointerdown', this.pointerDownHandler);
@@ -448,5 +515,68 @@ export class ViewportEngine {
 
     // destroy the app, children, and WebGL context
     this.app.destroy(true, { children: true });
+  }
+}
+
+type Point = { x: number; y: number };
+
+function drawDashedRoundedRect(
+  g: Graphics,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number
+): void {
+  const points: Point[] = [];
+  const arc = (cx: number, cy: number, start: number, end: number) => {
+    const steps = Math.max(2, Math.ceil((Math.abs(end - start) * radius) / 2));
+    for (let i = 0; i <= steps; i++) {
+      const angle = start + ((end - start) * i) / steps;
+      points.push({
+        x: cx + Math.cos(angle) * radius,
+        y: cy + Math.sin(angle) * radius,
+      });
+    }
+  };
+
+  points.push({ x: x + radius, y });
+  points.push({ x: x + width - radius, y });
+  arc(x + width - radius, y + radius, -Math.PI / 2, 0);
+  points.push({ x: x + width, y: y + height - radius });
+  arc(x + width - radius, y + height - radius, 0, Math.PI / 2);
+  points.push({ x: x + radius, y: y + height });
+  arc(x + radius, y + height - radius, Math.PI / 2, Math.PI);
+  points.push({ x, y: y + radius });
+  arc(x + radius, y + radius, Math.PI, Math.PI * 1.5);
+
+  const dash = 6;
+  const period = dash + 4;
+  let distance = 0;
+  let drawing = false;
+
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    let pos = 0;
+
+    while (pos < length) {
+      const phase = distance % period;
+      const on = phase < dash;
+      const step = Math.min(on ? dash - phase : period - phase, length - pos);
+      const end = pos + step;
+      if (on) {
+        if (!drawing) {
+          g.moveTo(a.x + (dx * pos) / length, a.y + (dy * pos) / length);
+        }
+        g.lineTo(a.x + (dx * end) / length, a.y + (dy * end) / length);
+      }
+      drawing = on;
+      pos = end;
+      distance += step;
+    }
   }
 }

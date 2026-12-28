@@ -46,7 +46,7 @@ void main() {
 
     vec3 outColor = nodeColor * fillAlpha + GLOW_COLOR * glowAlpha * (1.0 - fillAlpha);
 
-    if (ghost) outAlpha *= uGhostAlpha;
+    if (ghost) outColor *= uGhostAlpha;
 
     fragColor = vec4(outColor, outAlpha);
 }

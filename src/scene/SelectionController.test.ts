@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SelState } from './SelState';
 import { SelectionController, type Selectable } from './SelectionController';
 
 const a: Selectable = { id: 'a' };
@@ -32,5 +33,43 @@ describe('SelectionController.prune', () => {
     expect([...selection.selected.values()]).toEqual([a]);
     expect(selection.hovered).toBe(b);
     expect(notifications).toBe(0);
+  });
+});
+
+describe('SelectionController.applySelection', () => {
+  it('replaces, adds, and removes entities based on modifiers', () => {
+    const selection = new SelectionController();
+
+    selection.applySelection([a], {});
+    expect([...selection.selected.values()]).toEqual([a]);
+
+    selection.applySelection([b], { metaKey: true });
+    expect([...selection.selected.values()]).toEqual([a, b]);
+
+    selection.applySelection([a], { shiftKey: true });
+    expect([...selection.selected.values()]).toEqual([b]);
+
+    selection.applySelection([], {});
+    expect(selection.selected.size).toBe(0);
+  });
+});
+
+describe('SelectionController preview', () => {
+  it('previews selections with hover and removals with ghost state', () => {
+    const selection = new SelectionController();
+    selection.replaceSelection([a]);
+    let notifications = 0;
+    selection.onChange(() => notifications++);
+
+    selection.setPreview([b], [a]);
+    expect(selection.getState('a')).toBe(SelState.Selected | SelState.Ghost);
+    expect(selection.getState('b')).toBe(SelState.Hovered);
+    selection.setPreview([b], [a]);
+    expect(notifications).toBe(1);
+
+    selection.clearPreview();
+    expect(selection.getState('a')).toBe(SelState.Selected);
+    expect(selection.getState('b')).toBe(SelState.None);
+    expect(notifications).toBe(2);
   });
 });

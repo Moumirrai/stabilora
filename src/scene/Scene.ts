@@ -17,6 +17,7 @@ import { ReactionMesh } from '../viewport/rendering/primitives/ReactionMesh';
 import type {
   ViewportCaptureOptions,
   ViewportEngine,
+  ViewportPointerEvent,
 } from '../viewport/ViewportEngine';
 import {
   LabelLayer,
@@ -25,6 +26,11 @@ import {
 import { NodeLabels } from './NodeLabels';
 import { REACTION_LABEL_CHANNEL, ReactionLabels } from './ReactionLabels';
 import { SelectionController } from './SelectionController';
+import {
+  entitiesInSelectionBox,
+  selectionBoxFromWorld,
+  selectionBoxMode,
+} from './boxSelection';
 import { InteractionController } from './InteractionController';
 import { ToolManager } from '../tools/ToolManager.svelte';
 import { SelectMoveTool } from '../tools/SelectMoveTool';
@@ -52,13 +58,39 @@ export type PickEntityClass<T extends PickEntity = PickEntity> = abstract new (
   ...args: never[]
 ) => T;
 
-export interface PickRequest<T extends PickEntity = PickEntity> {
+interface PickRequestOptions<T extends PickEntity> {
   accept: readonly PickEntityClass<T>[];
-  onPick(entity: T): void;
   onCancel?(): void;
   cursor?: string;
   hint?: string;
 }
+
+export interface SinglePickRequest<
+  T extends PickEntity = PickEntity,
+> extends PickRequestOptions<T> {
+  multiple?: false;
+  onPick(entity: T): void;
+}
+
+export interface MultiplePickRequest<
+  T extends PickEntity = PickEntity,
+> extends PickRequestOptions<T> {
+  multiple: true;
+  onPick(entities: T[]): void;
+}
+
+export type PickRequest<T extends PickEntity = PickEntity> =
+  | SinglePickRequest<T>
+  | MultiplePickRequest<T>;
+
+type BoxSelection = {
+  origin: { screen: { x: number; y: number }; world: { x: number; y: number } };
+  current: {
+    screen: { x: number; y: number };
+    world: { x: number; y: number };
+  };
+  matches: PickEntity[];
+};
 
 export class Scene {
   readonly model: Model;
@@ -91,6 +123,7 @@ export class Scene {
   private solveScheduled = false;
   private solveFrame = 0;
   private pickRequest: PickRequest | null = null;
+  private boxSelection: BoxSelection | null = null;
 
   // font load is cached; scene owns its label batch like the batches below
   static async create(
@@ -327,9 +360,87 @@ export class Scene {
     return this.pickRequest;
   }
 
+  get isBoxSelecting(): boolean {
+    return this.boxSelection !== null;
+  }
+
+  startBoxSelection(
+    origin: {
+      screen: { x: number; y: number };
+      world: { x: number; y: number };
+    },
+    current: {
+      screen: { x: number; y: number };
+      world: { x: number; y: number };
+    },
+    shiftKey = false
+  ): void {
+    if (this.pickRequest && !this.pickRequest.multiple) return;
+    const gesture: BoxSelection = {
+      origin: {
+        screen: { ...origin.screen },
+        world: { ...origin.world },
+      },
+      current: {
+        screen: { ...current.screen },
+        world: { ...current.world },
+      },
+      matches: [],
+    };
+    this.boxSelection = gesture;
+    this.selection.setHovered(null);
+    this.refreshBoxPreview(gesture, shiftKey);
+    this.drawBoxSelection(gesture);
+  }
+
+  updateBoxSelection(
+    screen: { x: number; y: number },
+    world: { x: number; y: number },
+    shiftKey = false
+  ): void {
+    const gesture = this.boxSelection;
+    if (!gesture) return;
+    gesture.current = {
+      screen: { ...screen },
+      world: { ...world },
+    };
+    this.refreshBoxPreview(gesture, shiftKey);
+    this.drawBoxSelection(gesture);
+  }
+
+  finishBoxSelection(e: ViewportPointerEvent): void {
+    const gesture = this.endBoxSelection();
+    if (!gesture) return;
+
+    const matches = gesture.matches;
+    const pick = this.pickRequest;
+    if (pick) {
+      if (pick.multiple && matches.length > 0) {
+        this.clearPick();
+        pick.onPick(matches);
+      }
+      return;
+    }
+
+    this.selection.applySelection(matches, e);
+  }
+
+  cancelBoxSelection(): void {
+    this.endBoxSelection();
+  }
+
+  private endBoxSelection(): BoxSelection | null {
+    const gesture = this.boxSelection;
+    if (!gesture) return null;
+    this.boxSelection = null;
+    this.viewport.setSelectionBox(null);
+    this.selection.clearPreview();
+    return gesture;
+  }
+
   /**
-   * Request a one-shot entity pick from the viewport. The accepted entity
-   * classes determine both filtering and the `onPick` callback type.
+   * Request an entity pick from the viewport. The accepted entity classes
+   * determine filtering and the `onPick` callback type.
    */
   startPick<T extends PickEntity>(request: PickRequest<T>): void {
     if (this.pickRequest) this.cancelPick();
@@ -342,16 +453,18 @@ export class Scene {
   acceptsPick(hit: HitResult | undefined): hit is HitResult {
     const request = this.pickRequest;
     if (!request || !hit) return false;
-    return request.accept.some(
-      (EntityClass) => hit.entity instanceof EntityClass
-    );
+    return this.acceptsEntity(request, hit.entity);
   }
 
   completePick(hit: HitResult): void {
     const request = this.pickRequest;
     if (!request || !this.acceptsPick(hit)) return;
     this.clearPick();
-    request.onPick(hit.entity);
+    if (request.multiple) {
+      request.onPick([hit.entity]);
+    } else {
+      request.onPick(hit.entity);
+    }
   }
 
   cancelPick(): void {
@@ -362,15 +475,56 @@ export class Scene {
   }
 
   cancelInteraction(): void {
+    if (this.tools.escape()) return;
     if (this.pickRequest) {
       this.cancelPick();
       return;
     }
-    if (this.tools.escape()) return;
     this.selection.clearSelection();
   }
 
+  private acceptsEntity(request: PickRequest, entity: PickEntity): boolean {
+    return request.accept.some((EntityClass) => entity instanceof EntityClass);
+  }
+
+  private refreshBoxPreview(gesture: BoxSelection, shiftKey: boolean): void {
+    const mode = selectionBoxMode(
+      gesture.origin.screen.x,
+      gesture.current.screen.x
+    );
+    const box = selectionBoxFromWorld(
+      { x: gesture.origin.world.x, z: gesture.origin.world.y },
+      { x: gesture.current.world.x, z: gesture.current.world.y }
+    );
+    const pick = this.pickRequest;
+    const matches = entitiesInSelectionBox(this, box, mode).filter(
+      (entity) => !pick || this.acceptsEntity(pick, entity)
+    );
+    gesture.matches = matches;
+    const removing = shiftKey && !pick;
+    this.selection.setPreview(
+      removing ? [] : matches,
+      removing
+        ? matches.filter((entity) => this.selection.isSelected(entity.id))
+        : []
+    );
+  }
+
+  private drawBoxSelection(gesture: BoxSelection): void {
+    const { origin, current } = gesture;
+    this.viewport.setSelectionBox(
+      {
+        x: Math.min(origin.screen.x, current.screen.x),
+        y: Math.min(origin.screen.y, current.screen.y),
+        width: Math.abs(current.screen.x - origin.screen.x),
+        height: Math.abs(current.screen.y - origin.screen.y),
+      },
+      selectionBoxMode(origin.screen.x, current.screen.x)
+    );
+  }
+
   private clearPick(): void {
+    this.cancelBoxSelection();
     this.pickRequest = null;
     this.viewport.setCursor('');
     this.state.pickHint = null;
@@ -418,6 +572,7 @@ export class Scene {
   destroy(): void {
     if (this.solveScheduled) cancelAnimationFrame(this.solveFrame);
     this.solveScheduled = false;
+    this.cancelBoxSelection();
     this.cancelPick();
     this.tools.destroy();
     this.interaction.destroy();
