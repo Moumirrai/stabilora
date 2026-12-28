@@ -1,4 +1,4 @@
-export type SettingsSection = 'display' | 'defaults' | 'project';
+export type SettingsSection = 'display' | 'defaults' | 'project' | 'system';
 
 class SettingsDialogState {
   open = $state(false);

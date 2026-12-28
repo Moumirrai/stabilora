@@ -5,7 +5,10 @@ import { confirmDialog } from './confirmDialog.svelte';
 import { CommandRegistry } from '../commands/CommandRegistry';
 import { CommandId } from '../commands/commandIds';
 import type { CommandShortcut } from '../commands/shortcuts';
+import { config as appConfig } from '../config/config.svelte';
+import type { ProjectFileFormat } from '../config/config';
 import {
+  encodeProjectJson,
   encodeProjectPng,
   isDefaultProjectName,
   projectNameFromFileName,
@@ -39,7 +42,7 @@ function pickProjectFile(): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.png,image/png';
+    input.accept = '.png,.stabilora,image/png,application/json';
     input.hidden = true;
 
     let settled = false;
@@ -98,7 +101,10 @@ async function handleOpen(): Promise<void> {
   }
 }
 
-async function handleSave(saveAs: boolean): Promise<void> {
+async function handleSave(
+  saveAs: boolean,
+  format?: ProjectFileFormat
+): Promise<void> {
   const currentProject = app.project;
   const project = currentProject?.snapshot();
   const scene = app.scene;
@@ -109,7 +115,11 @@ async function handleSave(saveAs: boolean): Promise<void> {
   });
 
   try {
-    const target = await projectSaver.prepare(project, saveAs);
+    const target = await projectSaver.prepare(
+      project,
+      format ?? appConfig.app.saveFormat,
+      saveAs
+    );
     if (!target) {
       toast.dismiss(toastId);
       return;
@@ -122,9 +132,14 @@ async function handleSave(saveAs: boolean): Promise<void> {
     if (pickedName) currentProject.setName(pickedName);
     const savedProject = pickedName ? currentProject.snapshot() : project;
 
-    const screenshot = await createProjectImage(scene, savedProject);
-    const png = await encodeProjectPng(savedProject, screenshot);
-    const result = await projectSaver.write(target, png, savedProject);
+    const blob =
+      target.format === 'png'
+        ? await encodeProjectPng(
+            savedProject,
+            await createProjectImage(scene, savedProject)
+          )
+        : encodeProjectJson(savedProject);
+    const result = await projectSaver.write(target, blob, savedProject);
     currentProject.markSaved();
     toast.success(SaveToastMessage, {
       id: toastId,
@@ -148,13 +163,13 @@ async function handleSave(saveAs: boolean): Promise<void> {
 function registerProjectCommand(
   id: CommandId,
   title: string,
-  shortcut: CommandShortcut,
+  shortcut: CommandShortcut | undefined,
   run: () => void | Promise<void>
 ): void {
   commands.register({
     id,
     title,
-    shortcut,
+    ...(shortcut ? { shortcut } : {}),
     isEnabled: () => projectReady() && toolIdle(),
     disabledReason: projectActionDisabledReason,
     run,
@@ -168,6 +183,18 @@ registerProjectCommand(CommandId.ProjectSave, 'Save', 'Ctrl+S', () =>
 );
 registerProjectCommand(CommandId.ProjectSaveAs, 'Save As', 'Ctrl+Shift+S', () =>
   handleSave(true)
+);
+registerProjectCommand(
+  CommandId.ProjectSaveAsPng,
+  'Save as PNG',
+  undefined,
+  () => handleSave(true, 'png')
+);
+registerProjectCommand(
+  CommandId.ProjectSaveAsJson,
+  'Save as JSON',
+  undefined,
+  () => handleSave(true, 'json')
 );
 
 commands.register({
@@ -195,7 +222,9 @@ commands.register({
   title: 'Delete',
   shortcut: 'Delete',
   isEnabled: () =>
-    projectReady() && toolIdle() && (app.scene?.selection.selected.size ?? 0) > 0,
+    projectReady() &&
+    toolIdle() &&
+    (app.scene?.selection.selected.size ?? 0) > 0,
   disabledReason: projectActionDisabledReason,
   run: () => {
     if (app.scene) deleteSelection(app.scene);

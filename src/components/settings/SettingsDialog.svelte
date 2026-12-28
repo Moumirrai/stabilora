@@ -1,12 +1,14 @@
 <script lang="ts">
   import * as Dialog from '$lib/components/ui/dialog';
+  import { Button } from '$lib/components/ui/button/index.js';
+  import { ButtonGroup } from '$lib/components/ui/button-group';
   import { Checkbox } from '$lib/components/ui/checkbox';
   import { NumericalInput } from '$lib/components/ui/numerical-input';
   import { cn } from '$lib/utils';
   import { app } from '../../app/App';
   import { settingsDialog } from '../../app/settingsDialog.svelte';
   import { config as appConfig } from '../../config/config.svelte';
-  import type { UnitsConfig } from '../../config/config';
+  import type { ProjectFileFormat, UnitsConfig } from '../../config/config';
   import { displaySettings } from '../../config/displaySettings.svelte';
   import ProjectSettingsPanel from './ProjectSettingsPanel.svelte';
   import UnitFields from './UnitFields.svelte';
@@ -15,7 +17,13 @@
     { id: 'display' as const, label: 'Display' },
     { id: 'defaults' as const, label: 'Defaults' },
     ...(app.project ? [{ id: 'project' as const, label: 'Project' }] : []),
+    { id: 'system' as const, label: 'System' },
   ]);
+
+  const saveFormats: { value: ProjectFileFormat; label: string }[] = [
+    { value: 'png', label: 'PNG' },
+    { value: 'json', label: 'JSON' },
+  ];
 
   const appUnits = $derived(appConfig.app.newProjectUnits);
   const appPrecision = $derived(appConfig.app.precision);
@@ -171,6 +179,28 @@
                   onchange={(value) =>
                     (appConfig.app.precision = Math.round(value))}
                 />
+              </div>
+            </section>
+          </div>
+        {:else if activeSection === 'system'}
+          <div class="space-y-5">
+            <section class="space-y-2">
+              <h3 class="ui-eyebrow">Files</h3>
+              <div class="ui-field max-w-40">
+                <span class="ui-label">Default save format</span>
+                <ButtonGroup class="w-full">
+                  {#each saveFormats as format (format.value)}
+                    {@const active = appConfig.app.saveFormat === format.value}
+                    <Button
+                      variant={active ? 'selected' : 'secondary'}
+                      class="flex-1"
+                      aria-pressed={active}
+                      onclick={() => (appConfig.app.saveFormat = format.value)}
+                    >
+                      {format.label}
+                    </Button>
+                  {/each}
+                </ButtonGroup>
               </div>
             </section>
           </div>

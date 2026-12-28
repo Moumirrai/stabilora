@@ -3,6 +3,7 @@ import type { Scene } from '../scene/Scene';
 import {
   DEFAULT_PRECISION,
   type ProjectConfig,
+  type ProjectFileFormat,
   type UnitsConfig,
 } from '../config/config';
 import {
@@ -12,7 +13,7 @@ import {
   MOMENT_UNITS,
   PRESSURE_UNITS,
 } from '../units/units';
-import { readPngData, writePngData } from '../utils/pngData';
+import { PNG_SIGNATURE, readPngData, writePngData } from '../utils/pngData';
 
 export const PROJECT_FORMAT = 'stabilora/project';
 export const PROJECT_VERSION = 1;
@@ -92,8 +93,20 @@ export async function encodeProjectPng(
   return writePngData(screenshot, data);
 }
 
-export function projectFileName(project: Pick<Project, 'name'>): string {
-  return `${project.name || 'Untitled'}.stabilora.png`;
+export function encodeProjectJson(project: Project): Blob {
+  return new Blob([JSON.stringify(project)], { type: 'application/json' });
+}
+
+export function projectFileName(
+  project: Pick<Project, 'name'>,
+  format: ProjectFileFormat
+): string {
+  const extension = format === 'png' ? '.stabilora.png' : '.stabilora';
+  return `${project.name || 'Untitled'}${extension}`;
+}
+
+export function projectFileFormat(filename: string): ProjectFileFormat {
+  return filename.toLowerCase().endsWith('.png') ? 'png' : 'json';
 }
 
 export function isDefaultProjectName(name: string): boolean {
@@ -102,11 +115,11 @@ export function isDefaultProjectName(name: string): boolean {
 }
 
 export function projectNameFromFileName(filename: string): string {
-  return filename.replace(/(?:\.stabilora)?\.png$/i, '').trim();
+  return filename.replace(/(?:\.stabilora)?(?:\.png)?$/i, '').trim();
 }
 
-export function downloadPng(png: Blob, filename: string): void {
-  const url = URL.createObjectURL(png);
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
@@ -114,7 +127,21 @@ export function downloadPng(png: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+async function hasPngSignature(file: Blob): Promise<boolean> {
+  const header = new Uint8Array(
+    await file.slice(0, PNG_SIGNATURE.length).arrayBuffer()
+  );
+  return (
+    header.length === PNG_SIGNATURE.length &&
+    PNG_SIGNATURE.every((byte, index) => header[index] === byte)
+  );
+}
+
 export async function loadProjectFile(file: File): Promise<Project> {
+  if (!(await hasPngSignature(file))) {
+    return parseProject(JSON.parse(await file.text()));
+  }
+
   const data = await readPngData(file);
   if (!data) {
     throw new Error('PNG does not contain a Stabilora project');

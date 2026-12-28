@@ -88,13 +88,26 @@ const otherProject = { id: 'project-2', name: 'Truss' };
 const png = new Blob(['first']);
 const nextPng = new Blob(['second']);
 
+const PNG_TYPES = [
+  {
+    description: 'Stabilora project image',
+    accept: { 'image/png': ['.png'] },
+  },
+];
+const JSON_TYPES = [
+  {
+    description: 'Stabilora project file',
+    accept: { 'application/json': ['.stabilora'] },
+  },
+];
+
 function setup(picker?: SaveFilePicker) {
   const storage = new FakeStorage();
-  const downloads: { png: Blob; filename: string }[] = [];
+  const downloads: { blob: Blob; filename: string }[] = [];
   const env: ProjectSaveEnvironment = {
     storage,
     getPicker: () => picker,
-    download: (blob, filename) => downloads.push({ png: blob, filename }),
+    download: (blob, filename) => downloads.push({ blob, filename }),
   };
   return {
     storage,
@@ -123,17 +136,16 @@ describe('project file saving', () => {
     const picker = pickerFor(handle);
     const { controller, storage } = setup(picker as unknown as SaveFilePicker);
 
-    const first = await controller.prepare(project);
-    expect(first).toEqual({ kind: 'file', handle: handle.asFileHandle() });
+    const first = await controller.prepare(project, 'png');
+    expect(first).toEqual({
+      kind: 'file',
+      handle: handle.asFileHandle(),
+      format: 'png',
+    });
     expect(picker).toHaveBeenCalledTimes(1);
     expect(picker).toHaveBeenCalledWith({
       suggestedName: 'Frame.stabilora.png',
-      types: [
-        {
-          description: 'Stabilora project image',
-          accept: { 'image/png': ['.png'] },
-        },
-      ],
+      types: PNG_TYPES,
     });
     expect(storage.handles.get(project.id)).toBe(handle.asFileHandle());
     const firstResult = await controller.write(first!, png, project);
@@ -142,8 +154,12 @@ describe('project file saving', () => {
       filename: 'Frame.stabilora.png',
     });
 
-    const second = await controller.prepare(project);
-    expect(second).toEqual({ kind: 'file', handle: handle.asFileHandle() });
+    const second = await controller.prepare(project, 'png');
+    expect(second).toEqual({
+      kind: 'file',
+      handle: handle.asFileHandle(),
+      format: 'png',
+    });
     expect(picker).toHaveBeenCalledTimes(1);
     expect(handle.queryPermissionCalls).toBe(1);
     const secondResult = await controller.write(second!, nextPng, project);
@@ -164,10 +180,39 @@ describe('project file saving', () => {
     );
     storage.handles.set(project.id, handle.asFileHandle());
 
-    const target = await controller.prepare(project);
+    const target = await controller.prepare(project, 'png');
 
-    expect(target).toEqual({ kind: 'file', handle: handle.asFileHandle() });
+    expect(target).toEqual({
+      kind: 'file',
+      handle: handle.asFileHandle(),
+      format: 'png',
+    });
     expect(handle.queryPermissionCalls).toBe(1);
+  });
+
+  it('reuses the last saved format when the preference changes', async () => {
+    const handle = new FakeHandle('Frame.stabilora');
+    const picker = pickerFor(handle);
+    const { controller } = setup(picker as unknown as SaveFilePicker);
+
+    const first = await controller.prepare(project, 'json');
+    expect(first).toEqual({
+      kind: 'file',
+      handle: handle.asFileHandle(),
+      format: 'json',
+    });
+    expect(picker).toHaveBeenCalledWith({
+      suggestedName: 'Frame.stabilora',
+      types: JSON_TYPES,
+    });
+
+    const second = await controller.prepare(project, 'png');
+    expect(second).toEqual({
+      kind: 'file',
+      handle: handle.asFileHandle(),
+      format: 'json',
+    });
+    expect(picker).toHaveBeenCalledTimes(1);
   });
 
   it('requests permission when prompted before reusing a handle', async () => {
@@ -179,9 +224,13 @@ describe('project file saving', () => {
     const { controller, storage } = setup(picker as unknown as SaveFilePicker);
     storage.handles.set(project.id, handle.asFileHandle());
 
-    const target = await controller.prepare(project);
+    const target = await controller.prepare(project, 'png');
 
-    expect(target).toEqual({ kind: 'file', handle: handle.asFileHandle() });
+    expect(target).toEqual({
+      kind: 'file',
+      handle: handle.asFileHandle(),
+      format: 'png',
+    });
     expect(handle.requestPermissionCalls).toBe(1);
     expect(handle.requestModes).toEqual(['readwrite']);
     expect(picker).not.toHaveBeenCalled();
@@ -197,9 +246,13 @@ describe('project file saving', () => {
     const { controller, storage } = setup(picker as unknown as SaveFilePicker);
     storage.handles.set(project.id, oldHandle.asFileHandle());
 
-    const target = await controller.prepare(project);
+    const target = await controller.prepare(project, 'png');
 
-    expect(target).toEqual({ kind: 'file', handle: newHandle.asFileHandle() });
+    expect(target).toEqual({
+      kind: 'file',
+      handle: newHandle.asFileHandle(),
+      format: 'png',
+    });
     expect(picker).toHaveBeenCalledTimes(1);
     expect(storage.handles.get(project.id)).toBe(newHandle.asFileHandle());
   });
@@ -210,8 +263,8 @@ describe('project file saving', () => {
     const picker = pickerFor(firstHandle, secondHandle);
     const { controller, storage } = setup(picker as unknown as SaveFilePicker);
 
-    await controller.prepare(project);
-    await controller.prepare(otherProject);
+    await controller.prepare(project, 'png');
+    await controller.prepare(otherProject, 'png');
 
     expect(picker).toHaveBeenCalledTimes(2);
     expect(storage.handles.get(project.id)).toBe(firstHandle.asFileHandle());
@@ -226,23 +279,52 @@ describe('project file saving', () => {
     const picker = pickerFor(original, copy);
     const { controller, storage } = setup(picker as unknown as SaveFilePicker);
 
-    await controller.prepare(project);
-    const saveAsTarget = await controller.prepare(project, true);
+    await controller.prepare(project, 'png');
+    const saveAsTarget = await controller.prepare(project, 'png', true);
 
     expect(saveAsTarget).toEqual({
       kind: 'file',
       handle: copy.asFileHandle(),
+      format: 'png',
     });
     expect(picker).toHaveBeenCalledTimes(2);
     expect(storage.handles.get(project.id)).toBe(copy.asFileHandle());
 
     await controller.write(saveAsTarget!, png, project);
-    const nextSave = await controller.prepare(project);
+    const nextSave = await controller.prepare(project, 'png');
 
-    expect(nextSave).toEqual({ kind: 'file', handle: copy.asFileHandle() });
+    expect(nextSave).toEqual({
+      kind: 'file',
+      handle: copy.asFileHandle(),
+      format: 'png',
+    });
     expect(picker).toHaveBeenCalledTimes(2);
     expect(original.writes).toHaveLength(0);
     expect(copy.writes).toHaveLength(1);
+  });
+
+  it('uses the new format after saving as JSON', async () => {
+    const original = new FakeHandle('Frame.stabilora.png');
+    const copy = new FakeHandle('Frame copy.stabilora');
+    const picker = pickerFor(original, copy);
+    const { controller, storage } = setup(picker as unknown as SaveFilePicker);
+
+    await controller.prepare(project, 'png');
+    const saveAsTarget = await controller.prepare(project, 'json', true);
+
+    expect(saveAsTarget).toEqual({
+      kind: 'file',
+      handle: copy.asFileHandle(),
+      format: 'json',
+    });
+    expect(storage.handles.get(project.id)).toBe(copy.asFileHandle());
+
+    const nextSave = await controller.prepare(project, 'png');
+    expect(nextSave).toEqual({
+      kind: 'file',
+      handle: copy.asFileHandle(),
+      format: 'json',
+    });
   });
 
   it('does nothing when the picker is cancelled', async () => {
@@ -253,7 +335,7 @@ describe('project file saving', () => {
       picker as unknown as SaveFilePicker
     );
 
-    await expect(controller.prepare(project)).resolves.toBeNull();
+    await expect(controller.prepare(project, 'png')).resolves.toBeNull();
 
     expect(storage.handles.size).toBe(0);
     expect(downloads).toHaveLength(0);
@@ -267,35 +349,51 @@ describe('project file saving', () => {
     const { controller, storage } = setup(picker as unknown as SaveFilePicker);
     storage.handles.set(project.id, existing.asFileHandle());
 
-    await expect(controller.prepare(project, true)).resolves.toBeNull();
+    await expect(controller.prepare(project, 'json', true)).resolves.toBeNull();
 
     expect(storage.handles.get(project.id)).toBe(existing.asFileHandle());
-    const nextSave = await controller.prepare(project);
+    const nextSave = await controller.prepare(project, 'json');
     expect(nextSave).toEqual({
       kind: 'file',
       handle: existing.asFileHandle(),
+      format: 'png',
     });
   });
 
   it('falls back to a download when file system access is unavailable', async () => {
     const { controller, downloads } = setup(undefined);
 
-    const target = await controller.prepare(project);
+    const target = await controller.prepare(project, 'png');
     expect(target).toEqual({
       kind: 'download',
       filename: 'Frame.stabilora.png',
+      format: 'png',
     });
     const result = await controller.write(target!, png, project);
 
-    expect(downloads).toEqual([{ png, filename: 'Frame.stabilora.png' }]);
+    expect(downloads).toEqual([{ blob: png, filename: 'Frame.stabilora.png' }]);
     expect(result).toEqual({
       kind: 'downloaded',
       filename: 'Frame.stabilora.png',
     });
   });
 
+  it('downloads the requested JSON format', async () => {
+    const { controller, downloads } = setup(undefined);
+
+    const target = await controller.prepare(project, 'json');
+    expect(target).toEqual({
+      kind: 'download',
+      filename: 'Frame.stabilora',
+      format: 'json',
+    });
+    await controller.write(target!, png, project);
+
+    expect(downloads).toEqual([{ blob: png, filename: 'Frame.stabilora' }]);
+  });
+
   it('forgets a stale handle and downloads the project instead', async () => {
-    const stale = new FakeHandle('Frame.stabilora.png', {
+    const stale = new FakeHandle('Frame.stabilora', {
       failCreateWritable: namedError('NotFoundError'),
     });
     const next = new FakeHandle('Frame relocated.stabilora.png');
@@ -305,18 +403,22 @@ describe('project file saving', () => {
     );
     storage.handles.set(project.id, stale.asFileHandle());
 
-    const target = await controller.prepare(project);
+    const target = await controller.prepare(project, 'png');
     const result = await controller.write(target!, png, project);
 
     expect(storage.handles.has(project.id)).toBe(false);
-    expect(downloads).toEqual([{ png, filename: 'Frame.stabilora.png' }]);
+    expect(downloads).toEqual([{ blob: png, filename: 'Frame.stabilora' }]);
     expect(result).toEqual({
       kind: 'downloaded',
-      filename: 'Frame.stabilora.png',
+      filename: 'Frame.stabilora',
     });
 
-    const retry = await controller.prepare(project);
-    expect(retry).toEqual({ kind: 'file', handle: next.asFileHandle() });
+    const retry = await controller.prepare(project, 'png');
+    expect(retry).toEqual({
+      kind: 'file',
+      handle: next.asFileHandle(),
+      format: 'png',
+    });
     expect(picker).toHaveBeenCalledTimes(1);
   });
 });

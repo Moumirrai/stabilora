@@ -1,4 +1,10 @@
-import { downloadPng, projectFileName, type Project } from './project';
+import type { ProjectFileFormat } from '../config/config';
+import {
+  downloadBlob,
+  projectFileFormat,
+  projectFileName,
+  type Project,
+} from './project';
 import {
   indexedDBProjectFileStorage,
   type ProjectFileHandleStorage,
@@ -33,8 +39,8 @@ type WindowWithSavePicker = Window & {
 };
 
 export type ProjectSaveTarget =
-  | { kind: 'file'; handle: FileSystemFileHandle }
-  | { kind: 'download'; filename: string };
+  | { kind: 'file'; handle: FileSystemFileHandle; format: ProjectFileFormat }
+  | { kind: 'download'; filename: string; format: ProjectFileFormat };
 
 export type ProjectSaveResult =
   | { kind: 'saved'; filename: string }
@@ -43,15 +49,26 @@ export type ProjectSaveResult =
 export interface ProjectSaveEnvironment {
   storage: ProjectFileHandleStorage;
   getPicker(): SaveFilePicker | undefined;
-  download(png: Blob, filename: string): void;
+  download(blob: Blob, filename: string): void;
 }
 
-const PROJECT_IMAGE_TYPES = [
-  {
-    description: 'Stabilora project image',
-    accept: { 'image/png': ['.png'] },
-  },
-];
+const PROJECT_FILE_TYPES: Record<
+  ProjectFileFormat,
+  NonNullable<SaveFilePickerOptions['types']>
+> = {
+  png: [
+    {
+      description: 'Stabilora project image',
+      accept: { 'image/png': ['.png'] },
+    },
+  ],
+  json: [
+    {
+      description: 'Stabilora project file',
+      accept: { 'application/json': ['.stabilora'] },
+    },
+  ],
+};
 
 const STALE_HANDLE_ERRORS = new Set([
   'NotFoundError',
@@ -97,11 +114,11 @@ async function hasWritePermission(
 
 async function writeHandle(
   handle: FileSystemFileHandle,
-  png: Blob
+  blob: Blob
 ): Promise<void> {
   const writable = await handle.createWritable();
   try {
-    await writable.write(png);
+    await writable.write(blob);
     await writable.close();
   } catch (error) {
     await writable.abort(error).catch(() => {});
@@ -117,7 +134,7 @@ function browserEnvironment(): ProjectSaveEnvironment {
       const picker = (window as WindowWithSavePicker).showSaveFilePicker;
       return typeof picker === 'function' ? picker.bind(window) : undefined;
     },
-    download: downloadPng,
+    download: downloadBlob,
   };
 }
 
@@ -130,17 +147,22 @@ export class ProjectSaveController {
 
   async prepare(
     project: Pick<Project, 'id' | 'name'>,
+    format: ProjectFileFormat,
     saveAs = false
   ): Promise<ProjectSaveTarget | null> {
-    const filename = projectFileName(project);
+    const filename = projectFileName(project, format);
     const picker = this.env.getPicker();
-    if (!picker) return { kind: 'download', filename };
+    if (!picker) return { kind: 'download', filename, format };
 
     if (!saveAs) {
       const existing = await this.loadHandle(project.id);
       if (existing) {
         if (await hasWritePermission(existing)) {
-          return { kind: 'file', handle: existing };
+          return {
+            kind: 'file',
+            handle: existing,
+            format: projectFileFormat(existing.name),
+          };
         }
         await this.forgetHandle(project.id, existing);
       }
@@ -150,7 +172,7 @@ export class ProjectSaveController {
     try {
       handle = await picker({
         suggestedName: filename,
-        types: PROJECT_IMAGE_TYPES,
+        types: PROJECT_FILE_TYPES[format],
       });
     } catch (error) {
       if (isAbortError(error)) return null;
@@ -158,31 +180,31 @@ export class ProjectSaveController {
     }
 
     await this.rememberHandle(project.id, handle);
-    return { kind: 'file', handle };
+    return { kind: 'file', handle, format };
   }
 
   async write(
     target: ProjectSaveTarget,
-    png: Blob,
+    blob: Blob,
     project: Pick<Project, 'id' | 'name'>
   ): Promise<ProjectSaveResult> {
     if (target.kind === 'download') {
-      return this.download(png, target.filename);
+      return this.download(blob, target.filename);
     }
 
     try {
-      await writeHandle(target.handle, png);
+      await writeHandle(target.handle, blob);
       return { kind: 'saved', filename: target.handle.name };
     } catch (error) {
       if (!isStaleHandleError(error)) throw error;
 
       await this.forgetHandle(project.id, target.handle);
-      return this.download(png, projectFileName(project));
+      return this.download(blob, projectFileName(project, target.format));
     }
   }
 
-  private download(png: Blob, filename: string): ProjectSaveResult {
-    this.env.download(png, filename);
+  private download(blob: Blob, filename: string): ProjectSaveResult {
+    this.env.download(blob, filename);
     return { kind: 'downloaded', filename };
   }
 

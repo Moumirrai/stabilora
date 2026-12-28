@@ -34,10 +34,13 @@ export interface SidebarConfig {
   width: number;
 }
 
+export type ProjectFileFormat = 'png' | 'json';
+
 export interface AppConfig {
   version: 1;
   newProjectUnits: UnitsConfig;
   precision: number;
+  saveFormat: ProjectFileFormat;
   sidebar: SidebarConfig;
 }
 
@@ -72,6 +75,7 @@ export const DEFAULT_APP_CONFIG = {
   version: 1,
   newProjectUnits: DEFAULT_UNITS,
   precision: DEFAULT_PRECISION,
+  saveFormat: 'png',
   sidebar: DEFAULT_SIDEBAR_CONFIG,
 } satisfies AppConfig;
 
@@ -120,6 +124,10 @@ function mergePrecision(value: unknown): number {
     : DEFAULT_PRECISION;
 }
 
+function mergeSaveFormat(value: unknown): ProjectFileFormat {
+  return value === 'json' ? 'json' : 'png';
+}
+
 function mergeSidebar(value: unknown): SidebarConfig {
   const saved = asRecord(value);
   const width =
@@ -144,6 +152,7 @@ export function mergeAppConfig(value: unknown): AppConfig {
     version: 1,
     newProjectUnits: mergeUnits(saved.newProjectUnits),
     precision: mergePrecision(saved.precision),
+    saveFormat: mergeSaveFormat(saved.saveFormat),
     sidebar: mergeSidebar(saved.sidebar),
   };
 }

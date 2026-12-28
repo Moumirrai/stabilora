@@ -43,14 +43,32 @@
         Save
         <Menubar.Shortcut>{shortcut(CommandId.ProjectSave)}</Menubar.Shortcut>
       </Menubar.Item>
-      <Menubar.Item
-        disabled={!commands.isEnabled(CommandId.ProjectSaveAs)}
-        title={commands.disabledReason(CommandId.ProjectSaveAs) ?? undefined}
-        onclick={() => commands.run(CommandId.ProjectSaveAs)}
-      >
-        Save As
-        <Menubar.Shortcut>{shortcut(CommandId.ProjectSaveAs)}</Menubar.Shortcut>
-      </Menubar.Item>
+      <Menubar.Sub>
+        <Menubar.SubTrigger
+          disabled={!commands.isEnabled(CommandId.ProjectSaveAs)}
+          title={commands.disabledReason(CommandId.ProjectSaveAs) ?? undefined}
+        >
+          Save As
+        </Menubar.SubTrigger>
+        <Menubar.SubContent class="w-44">
+          <Menubar.Item
+            disabled={!commands.isEnabled(CommandId.ProjectSaveAsPng)}
+            title={commands.disabledReason(CommandId.ProjectSaveAsPng) ??
+              undefined}
+            onclick={() => commands.run(CommandId.ProjectSaveAsPng)}
+          >
+            PNG file
+          </Menubar.Item>
+          <Menubar.Item
+            disabled={!commands.isEnabled(CommandId.ProjectSaveAsJson)}
+            title={commands.disabledReason(CommandId.ProjectSaveAsJson) ??
+              undefined}
+            onclick={() => commands.run(CommandId.ProjectSaveAsJson)}
+          >
+            JSON file
+          </Menubar.Item>
+        </Menubar.SubContent>
+      </Menubar.Sub>
       <Menubar.Separator />
       <Menubar.Item
         disabled={!app.project}

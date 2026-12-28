@@ -3,6 +3,8 @@ export enum CommandId {
   ProjectOpen = 'project.open',
   ProjectSave = 'project.save',
   ProjectSaveAs = 'project.saveAs',
+  ProjectSaveAsPng = 'project.saveAsPng',
+  ProjectSaveAsJson = 'project.saveAsJson',
   EditUndo = 'edit.undo',
   EditRedo = 'edit.redo',
   EditDelete = 'edit.delete',

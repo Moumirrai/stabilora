@@ -32,6 +32,14 @@ describe('mergeUnits angle unit', () => {
   });
 });
 
+describe('mergeAppConfig save format', () => {
+  it('defaults to PNG and accepts JSON', () => {
+    expect(mergeAppConfig({}).saveFormat).toBe('png');
+    expect(mergeAppConfig({ saveFormat: 'json' }).saveFormat).toBe('json');
+    expect(mergeAppConfig({ saveFormat: 'pdf' }).saveFormat).toBe('png');
+  });
+});
+
 describe('mergeAppConfig sidebar state', () => {
   it('falls back to the default sidebar state when missing', () => {
     expect(mergeAppConfig({}).sidebar).toEqual(DEFAULT_SIDEBAR_CONFIG);
