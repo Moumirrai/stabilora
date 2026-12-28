@@ -135,6 +135,11 @@ export class Scene {
         this.onModelRestored();
         return;
       }
+      this.selection.prune(
+        (entity) =>
+          this.model.nodes.get(entity.id) === entity ||
+          this.model.elements.get(entity.id) === entity
+      );
       const changes = event.changes;
       this.spatialIndex.sync(changes, this.model);
       this.nodeLabels.sync(changes);

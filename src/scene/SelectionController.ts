@@ -67,6 +67,21 @@ export class SelectionController {
     this._notify();
   }
 
+  prune(exists: (entity: Selectable) => boolean): void {
+    let changed = false;
+    for (const [id, entity] of this._selected) {
+      if (!exists(entity)) {
+        this._selected.delete(id);
+        changed = true;
+      }
+    }
+    if (this._hovered && !exists(this._hovered)) {
+      this._hovered = null;
+      changed = true;
+    }
+    if (changed) this._notify();
+  }
+
   isSelected(id: string): boolean {
     return this._selected.has(id);
   }

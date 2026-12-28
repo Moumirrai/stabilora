@@ -13,11 +13,21 @@
   import { buildFrame } from '../utils/DemoFrame';
   import { commands, registerToolCommands } from '../app/commands';
   import { formatShortcut } from '../commands/shortcuts';
+  import {
+    ALL_REPOSITORY_KINDS,
+    sceneStore,
+  } from '../app/SceneStore.svelte';
+  import { readSelection } from '../inspector/selection';
 
   let scene = $derived(app.scene);
   let toolbarTools = $derived(scene?.tools.all ?? []);
   let activeToolId = $derived(scene?.tools.activeToolId ?? null);
   let pickHint = $derived(scene?.state.pickHint ?? null);
+  let selection = $derived.by(() => {
+    void sceneStore.selectionVersion();
+    void sceneStore.version(ALL_REPOSITORY_KINDS);
+    return readSelection(scene);
+  });
 
   $effect(() => {
     const current = app.scene;
@@ -83,7 +93,7 @@
 </script>
 
 <div class="h-full relative">
-  <ContextMenu>
+  <ContextMenu {selection}>
     <PixiViewportComponent onviewport={handleViewport} />
   </ContextMenu>
   {#if pickHint}

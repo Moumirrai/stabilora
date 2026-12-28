@@ -91,6 +91,7 @@ export class InteractionController {
     }
     if (this.press?.button === e.button) return; // duplicate down
     const hit = this.hitTest(e);
+    if (e.button === 2) this.selectForContextMenu(hit);
     this.press = {
       button: e.button,
       screen: { ...e.screen },
@@ -140,6 +141,12 @@ export class InteractionController {
     // Prefer the release hit, fall back to the press hit so a click on the
     // edge of the hover hitbox still selects what was pressed.
     this.click(e).emit({ hit: this.hitTest(e) ?? press.hit, event: e });
+  }
+
+  private selectForContextMenu(hit: HitResult | undefined): void {
+    const { activePick, selection } = this.scene;
+    if (activePick || !hit || selection.selected.size > 0) return;
+    selection.selectOnly(hit.entity);
   }
 
   private down(e: ViewportPointerEvent) {

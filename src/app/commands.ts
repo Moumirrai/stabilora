@@ -14,6 +14,7 @@ import { projectSaver } from '../project/projectFiles';
 import SaveToastMessage from '../project/SaveToastMessage.svelte';
 import { createProjectImage } from '../project/projectImage';
 import type { Scene } from '../scene/Scene';
+import { deleteSelection } from '../scene/selectionActions';
 
 const SAVE_TOAST_DURATION = 4000;
 const BUSY_REASON = 'Finish or press Esc to cancel the current action first.';
@@ -187,6 +188,18 @@ commands.register({
   disabledReason: () =>
     sceneStore.canRedo && !toolIdle() ? BUSY_REASON : null,
   run: () => app.scene?.redo(),
+});
+
+commands.register({
+  id: CommandId.EditDelete,
+  title: 'Delete',
+  shortcut: 'Delete',
+  isEnabled: () =>
+    projectReady() && toolIdle() && (app.scene?.selection.selected.size ?? 0) > 0,
+  disabledReason: projectActionDisabledReason,
+  run: () => {
+    if (app.scene) deleteSelection(app.scene);
+  },
 });
 
 commands.register({

@@ -1,10 +1,13 @@
+import type { Node } from '@stabilora/arcora';
 import { describe, expect, it } from 'vitest';
+import type { HitResult } from '../spatial/hitTest';
 import { EventEmitter } from '../utils/EventEmitter';
 import type {
   ViewportEngine,
   ViewportPointerEvent,
 } from '../viewport/ViewportEngine';
 import type { Scene } from './Scene';
+import { SelectionController } from './SelectionController';
 import { InteractionController } from './InteractionController';
 
 function pointerEvent(
@@ -26,8 +29,9 @@ function pointerEvent(
   };
 }
 
-function createController() {
+function createController(options: { hit?: HitResult } = {}) {
   const pointerEvents = new EventEmitter<ViewportPointerEvent>();
+  const selection = new SelectionController();
   let blocked = false;
 
   const viewport = {
@@ -41,13 +45,16 @@ function createController() {
   } as unknown as ViewportEngine;
 
   const scene = {
-    hitTest: () => undefined,
+    activePick: null,
+    hitTest: () => options.hit,
+    selection,
   } as unknown as Scene;
 
   const controller = new InteractionController(scene, viewport);
   return {
     controller,
     pointerEvents,
+    selection,
     setBlocked: (value: boolean) => {
       blocked = value;
     },
@@ -92,5 +99,39 @@ describe('InteractionController', () => {
 
     expect(downs).toBe(0);
     expect(moves).toBe(0);
+  });
+
+  it('selects a hit entity on right-click when nothing is selected', () => {
+    const node = { id: 'node' } as unknown as Node;
+    const { pointerEvents, selection } = createController({
+      hit: { entity: node },
+    });
+
+    pointerEvents.emit(pointerEvent('pointerdown', { x: 0, y: 0 }, 2));
+
+    expect(selection.selected.get(node.id)).toBe(node);
+  });
+
+  it('preserves the selection when right-clicking a selectable entity', () => {
+    const node = { id: 'node' } as unknown as Node;
+    const other = { id: 'other' } as unknown as Node;
+    const { pointerEvents, selection } = createController({
+      hit: { entity: node },
+    });
+    selection.selectOnly(other);
+
+    pointerEvents.emit(pointerEvent('pointerdown', { x: 0, y: 0 }, 2));
+
+    expect([...selection.selected.values()]).toEqual([other]);
+  });
+
+  it('does not clear the selection when right-clicking empty space', () => {
+    const other = { id: 'other' } as unknown as Node;
+    const { pointerEvents, selection } = createController();
+    selection.selectOnly(other);
+
+    pointerEvents.emit(pointerEvent('pointerdown', { x: 0, y: 0 }, 2));
+
+    expect([...selection.selected.values()]).toEqual([other]);
   });
 });

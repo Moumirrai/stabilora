@@ -1,10 +1,17 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import * as ContextMenu from '$lib/components/ui/context-menu';
+  import { app } from '../app/App';
   import { commands } from '../app/commands';
   import { CommandId } from '../commands/commandIds';
   import { formatShortcut } from '../commands/shortcuts';
+  import type { SelectedEntity } from '../inspector/types';
+  import { selectSimilar } from '../scene/selectionActions';
 
-  let { children } = $props();
+  let {
+    selection = [],
+    children,
+  }: { selection?: SelectedEntity[]; children: Snippet } = $props();
 </script>
 
 <ContextMenu.Root>
@@ -13,6 +20,23 @@
   </ContextMenu.Trigger>
 
   <ContextMenu.Content class="w-52">
+    {#if selection.length > 0}
+      <ContextMenu.Item
+        disabled={!commands.isEnabled(CommandId.EditDelete)}
+        onclick={() => commands.run(CommandId.EditDelete)}
+      >
+        Delete
+        <ContextMenu.Shortcut>{formatShortcut('Delete')}</ContextMenu.Shortcut>
+      </ContextMenu.Item>
+    {/if}
+    {#if selection.length === 1}
+      <ContextMenu.Item onclick={() => app.scene && selectSimilar(app.scene)}>
+        Select similar
+      </ContextMenu.Item>
+    {/if}
+    {#if selection.length > 0}
+      <ContextMenu.Separator />
+    {/if}
     <ContextMenu.Item
       disabled={!commands.isEnabled(CommandId.ViewFitInView)}
       onclick={() => commands.run(CommandId.ViewFitInView)}

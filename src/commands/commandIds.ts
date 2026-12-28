@@ -5,6 +5,7 @@ export enum CommandId {
   ProjectSaveAs = 'project.saveAs',
   EditUndo = 'edit.undo',
   EditRedo = 'edit.redo',
+  EditDelete = 'edit.delete',
   ViewFitInView = 'view.fitInView',
   ViewToggleSidebar = 'view.toggleSidebar',
   InteractionCancel = 'interaction.cancel',
