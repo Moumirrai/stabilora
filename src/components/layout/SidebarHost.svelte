@@ -352,10 +352,9 @@
         aria-valuenow={Math.round(sidebarWidth)}
         aria-valuetext={`${Math.round(sidebarWidth)} pixels`}
         title="Drag to resize · Double-click to toggle sidebar"
-        class={cn(
-          'sidebar-resizer absolute inset-y-0 left-0 z-10 w-2 cursor-ew-resize touch-none focus-visible:outline-none',
-          sidebarResizing && 'resizing'
-        )}
+        class="edge-resize-handle absolute inset-y-0 left-0 z-10 w-2 cursor-ew-resize touch-none focus-visible:outline-none"
+        data-axis="x"
+        data-resizing={sidebarResizing ? 'true' : undefined}
         onpointerdown={startSidebarResize}
         onkeydown={handleResizerKeyDown}
         ondblclick={toggleSidebar}
@@ -376,27 +375,3 @@
   </div>
 </div>
 
-<style>
-  .sidebar-resizer::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 0.25rem;
-    background: var(--border);
-    opacity: 0;
-    transition: opacity 200ms ease;
-  }
-
-  .sidebar-resizer:hover::after {
-    opacity: 1;
-    transition-delay: 400ms;
-  }
-
-  .sidebar-resizer.resizing::after,
-  .sidebar-resizer:focus-visible::after {
-    opacity: 1;
-    transition: none;
-  }
-</style>

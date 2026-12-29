@@ -2,10 +2,8 @@
   import PixiViewportComponent from './PixiViewportComponent.svelte';
   import { fly } from 'svelte/transition';
   import { cubicIn, cubicOut } from 'svelte/easing';
-  import { Button } from '$lib/components/ui/button/index.js';
-  import * as Tooltip from '$lib/components/ui/tooltip';
-  import { Kbd } from '$lib/components/ui/kbd';
   import ContextMenu from './ContextMenu.svelte';
+  import ViewportToolbar from './ViewportToolbar.svelte';
   import type { ViewportEngine } from '../viewport/ViewportEngine';
   import { Scene } from '../scene/Scene';
   import { app } from '../app/App';
@@ -13,17 +11,13 @@
   import { displaySettings } from '../config/displaySettings.svelte';
   import { config as appConfig } from '../config/config.svelte';
   import { buildFrame } from '../utils/DemoFrame';
-  import { commands, registerToolCommands } from '../app/commands';
-  import { formatShortcut } from '../commands/shortcuts';
-  import {
-    ALL_REPOSITORY_KINDS,
-    sceneStore,
-  } from '../app/SceneStore.svelte';
+  import { registerToolCommands } from '../app/commands';
+  import { ALL_REPOSITORY_KINDS, sceneStore } from '../app/SceneStore.svelte';
   import { readSelection } from '../inspector/selection';
 
+  let { bottomPanelOpen = $bindable(false) } = $props();
+
   let scene = $derived(app.scene);
-  let toolbarTools = $derived(scene?.tools.all ?? []);
-  let activeToolId = $derived(scene?.tools.activeToolId ?? null);
   let pickHint = $derived(scene?.state.pickHint ?? null);
   let selection = $derived.by(() => {
     void sceneStore.selectionVersion();
@@ -45,11 +39,6 @@
     displaySettings.apply(current);
     current.requestRender();
   });
-
-  function toolShortcut(tool: (typeof toolbarTools)[number]): string {
-    const shortcut = commands.shortcuts(tool.commandId)[0];
-    return shortcut ? formatShortcut(shortcut) : '';
-  }
 
   function loadModel() {
     const scene = app.scene;
@@ -111,36 +100,5 @@
       </div>
     </div>
   {/if}
-  <div
-    class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 rounded-xl bg-card p-2 shadow-lg ring-1 ring-foreground/10"
-  >
-    {#each toolbarTools as tool (tool.id)}
-      {@const shortcut = toolShortcut(tool)}
-      <Tooltip.Root>
-        <Tooltip.Trigger>
-          {#snippet child({ props })}
-            <Button
-              {...props}
-              variant={activeToolId === tool.id ? 'highlight' : 'ghost'}
-              size="icon"
-              class="size-10 rounded-lg"
-              disabled={!scene?.tools.isToolEnabled(tool.id)}
-              aria-label={tool.label}
-              onclick={() => commands.run(tool.commandId)}
-            >
-              {#if tool.icon}
-                <tool.icon class="h-5 w-5" />
-              {/if}
-            </Button>
-          {/snippet}
-        </Tooltip.Trigger>
-        <Tooltip.Content side="top" sideOffset={6}>
-          {tool.label}
-          {#if shortcut}
-            <Kbd>{shortcut}</Kbd>
-          {/if}
-        </Tooltip.Content>
-      </Tooltip.Root>
-    {/each}
-  </div>
+  <ViewportToolbar bind:bottomPanelOpen />
 </div>

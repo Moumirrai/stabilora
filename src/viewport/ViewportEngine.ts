@@ -256,12 +256,14 @@ export class ViewportEngine {
     if (!context) throw new Error('Could not create screenshot canvas');
 
     const view = doc.defaultView;
-    let background = view?.getComputedStyle(doc.body).backgroundColor;
+    const containerStyles = view?.getComputedStyle(this.container);
+    let background =
+      containerStyles?.getPropertyValue('--viewport-background').trim() ?? '';
+    if (!background) {
+      background = view?.getComputedStyle(doc.body).backgroundColor ?? '';
+    }
     if (!background || background === 'rgba(0, 0, 0, 0)') {
-      background =
-        view
-          ?.getComputedStyle(this.container)
-          .getPropertyValue('--background') ?? '';
+      background = containerStyles?.getPropertyValue('--background').trim() ?? '';
     }
     if (background) {
       context.fillStyle = background;

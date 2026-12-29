@@ -63,7 +63,10 @@
   });
 </script>
 
-<div class="relative h-full w-full">
+<div
+  class="relative h-full w-full"
+  style="background: var(--viewport-background);"
+>
   <div
     bind:this={containerRef}
     class="absolute inset-0 h-full w-full overflow-hidden"
@@ -71,6 +74,6 @@
 
   <div
     class="pointer-events-none absolute inset-0 transition-opacity duration-200"
-    style="opacity: {ready ? 0 : 1}; background: var(--background);"
+    style="opacity: {ready ? 0 : 1}; background: var(--viewport-background);"
   ></div>
 </div>

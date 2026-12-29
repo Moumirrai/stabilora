@@ -670,14 +670,14 @@
   oncopy={onCopy}
 >
   <div
-    class="bg-muted divide-x divide-border sticky top-0 z-10 grid border-b"
+    class="bg-background divide-x divide-border sticky top-0 z-10 grid shadow-[inset_0_-1px_0_0_var(--border)]"
     style="grid-template-columns: {gridTemplate}; min-width: {gridMinWidth}px; height: {headerHeight}px"
   >
     {#each columns as col, j (j)}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div
         data-header-cell=""
-        class="text-muted-foreground relative flex items-center self-stretch px-3 align-middle font-medium tabular-nums cursor-default select-none"
+        class="text-muted-foreground relative flex items-center self-stretch px-3 align-middle font-semibold tabular-nums cursor-default select-none"
         class:text-right={col.align === 'right'}
         class:text-left={col.align !== 'right'}
         onmousedown={(e) => onHeaderMouseDown(e, j)}
@@ -715,7 +715,7 @@
   {#each visibleIndices as i (getKey(i))}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
-      class="divide-x divide-border grid {i % 2 === 1
+      class="divide-x divide-border grid {i % 2 === 0
         ? 'bg-muted/40 dark:bg-input/20'
         : ''}"
       style="grid-template-columns: {gridTemplate}; min-width: {gridMinWidth}px; height:{rowHeight}px; contain: strict;"
@@ -733,7 +733,7 @@
           data-cell=""
           data-i={i}
           data-j={j}
-          class="min-w-0 self-stretch flex items-center truncate px-3 tabular-nums focus:outline-none select-none {isEd
+          class="min-w-0 self-stretch flex items-center truncate px-3 font-mono tabular-nums focus:outline-none select-none {isEd
             ? 'ring-2 ring-inset ring-yellow-400/25'
             : sel
               ? 'bg-yellow-400/20'

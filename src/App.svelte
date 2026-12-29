@@ -15,7 +15,7 @@
 
   const routes = { '/': LandingPage, '/app': AppPage };
 
-  const MENUBAR_HEIGHT = 33;
+  const MENUBAR_HEIGHT = 29;
   const TOAST_SIDE_OFFSET = 24;
   const TOAST_MOBILE_SIDE_OFFSET = 16;
 
