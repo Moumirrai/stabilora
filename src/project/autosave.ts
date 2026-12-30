@@ -33,6 +33,7 @@ function sameHistory(a: HistoryState, b: HistoryState): boolean {
 export class Autosave {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #unsubscribe: (() => void) | undefined;
+  #unsubscribeActiveLoadCase: (() => void) | undefined;
   #writes: Promise<void> = Promise.resolve();
   #started = false;
 
@@ -52,6 +53,9 @@ export class Autosave {
       if (!sameHistory(history, next)) this.schedule();
       history = next;
     });
+    this.#unsubscribeActiveLoadCase = this.scene.onActiveLoadCaseChange(() =>
+      this.schedule()
+    );
     window.addEventListener('pagehide', this.flush);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
   }
@@ -76,6 +80,8 @@ export class Autosave {
     this.#timer = undefined;
     this.#unsubscribe?.();
     this.#unsubscribe = undefined;
+    this.#unsubscribeActiveLoadCase?.();
+    this.#unsubscribeActiveLoadCase = undefined;
     window.removeEventListener('pagehide', this.flush);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
 

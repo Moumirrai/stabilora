@@ -26,6 +26,7 @@ const project: Project = {
     angle: 'deg',
   },
   precision: 4,
+  activeLoadCaseId: 'load-case-1',
   model: {} as Project['model'],
 };
 
@@ -68,6 +69,11 @@ describe('project files', () => {
   it('defaults missing precision', () => {
     const { precision: _precision, ...legacy } = project;
     expect(parseProject(legacy).precision).toBe(3);
+  });
+
+  it('defaults a missing active load case', () => {
+    const { activeLoadCaseId: _activeLoadCaseId, ...legacy } = project;
+    expect(parseProject(legacy).activeLoadCaseId).toBeNull();
   });
 });
 

@@ -22,6 +22,7 @@ export class CurrentProject {
   isSaved = false;
   #autosave: Autosave | undefined;
   #unsubscribeRepository: () => void;
+  #unsubscribeActiveLoadCase: () => void;
   #openRequest = 0;
   #disposed = false;
 
@@ -31,6 +32,9 @@ export class CurrentProject {
   ) {
     this.config = $state(initialConfig);
     this.#unsubscribeRepository = scene.repository.onChange(() => {
+      this.isSaved = false;
+    });
+    this.#unsubscribeActiveLoadCase = scene.onActiveLoadCaseChange(() => {
       this.isSaved = false;
     });
   }
@@ -53,6 +57,7 @@ export class CurrentProject {
       try {
         const project = parseProject(saved);
         scene.repository.restore(project.model);
+        scene.setActiveLoadCase(project.activeLoadCaseId);
         scene.fitInView(true);
 
         return {
@@ -78,7 +83,10 @@ export class CurrentProject {
     return {
       project: new CurrentProject(
         scene,
-        createProjectConfig(appConfig.app.newProjectUnits, appConfig.app.precision)
+        createProjectConfig(
+          appConfig.app.newProjectUnits,
+          appConfig.app.precision
+        )
       ),
       restored: false,
     };
@@ -152,6 +160,7 @@ export class CurrentProject {
 
   private open(project: Project): void {
     this.scene.repository.restore(project.model);
+    this.scene.setActiveLoadCase(project.activeLoadCaseId);
     this.config = {
       id: project.id,
       name: project.name,
@@ -172,6 +181,7 @@ export class CurrentProject {
     this.#disposed = true;
     this.#openRequest++;
     this.#unsubscribeRepository();
+    this.#unsubscribeActiveLoadCase();
     this.#autosave?.dispose();
     this.#autosave = undefined;
   }

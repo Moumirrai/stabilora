@@ -41,6 +41,7 @@ import {
   type ReactionDatum,
 } from './supports/collectReactions';
 import { SceneState } from './SceneState.svelte';
+import { resolveActiveLoadCaseId } from './activeLoadCase';
 
 const EMPTY_VIEW_EXTENT = 20;
 const EMPTY_VIEW_BOUNDS = {
@@ -118,6 +119,7 @@ export class Scene {
   readonly interaction: InteractionController;
   readonly tools: ToolManager;
   readonly state = new SceneState();
+  private readonly activeLoadCaseListeners = new Set<() => void>();
 
   lastSolveMs = 0;
   private solveScheduled = false;
@@ -176,6 +178,7 @@ export class Scene {
       const changes = event.changes;
       this.spatialIndex.sync(changes, this.model);
       this.nodeLabels.sync(changes);
+      this.reconcileActiveLoadCase();
       this.renderSync();
       // solve last so a solver failure can never block the visual update
       this.scheduleSolve();
@@ -207,6 +210,9 @@ export class Scene {
     this.solver.clear();
     this.spatialIndex.rebuild(this.model);
     this.nodeLabels.syncAll();
+    this.setActiveLoadCaseState(
+      resolveActiveLoadCaseId([...this.model.loadCases.keys()], null)
+    );
     this.renderSync();
     this.scheduleSolve();
   }
@@ -255,6 +261,38 @@ export class Scene {
     const instances = collectSupportInstances(this.model);
     this.supportMesh.update(instances);
     this.supportMesh.visible = instances.length > 0;
+  }
+
+  /** The load case currently displayed and solved; falls back to the first one. */
+  get activeLoadCaseId(): string | null {
+    return resolveActiveLoadCaseId(
+      [...this.model.loadCases.keys()],
+      this.state.activeLoadCaseId
+    );
+  }
+
+  onActiveLoadCaseChange(listener: () => void): () => void {
+    this.activeLoadCaseListeners.add(listener);
+    return () => this.activeLoadCaseListeners.delete(listener);
+  }
+
+  setActiveLoadCase(id: string | null): void {
+    if (id !== null && !this.model.loadCases.has(id)) return;
+    const next = resolveActiveLoadCaseId([...this.model.loadCases.keys()], id);
+    if (!this.setActiveLoadCaseState(next)) return;
+    this.scheduleSolve();
+    this.viewport.requestRender();
+  }
+
+  private reconcileActiveLoadCase(): void {
+    this.setActiveLoadCaseState(this.activeLoadCaseId);
+  }
+
+  private setActiveLoadCaseState(id: string | null): boolean {
+    if (id === this.state.activeLoadCaseId) return false;
+    this.state.activeLoadCaseId = id;
+    for (const listener of this.activeLoadCaseListeners) listener();
+    return true;
   }
 
   private renderReactions(res: SolveResult): void {
@@ -549,9 +587,8 @@ export class Scene {
     });
   }
 
-  // debug solve first load case only
   solve(): SolveResult | null {
-    const loadCaseId = this.model.loadCases.keys().next().value;
+    const loadCaseId = this.activeLoadCaseId;
     if (!loadCaseId) {
       this.solver.clear();
       return null;

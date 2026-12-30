@@ -26,6 +26,7 @@ export interface Project {
   name: string;
   units: UnitsConfig;
   precision: number;
+  activeLoadCaseId: string | null;
   model: ModelSnapshot;
 }
 
@@ -41,6 +42,7 @@ export function createProject(
     name: projectConfig.name,
     units: { ...projectConfig.units },
     precision: projectConfig.precision,
+    activeLoadCaseId: scene.activeLoadCaseId,
     model: scene.repository.toSnapshot(),
   };
 }
@@ -81,6 +83,8 @@ export function parseProject(value: unknown): Project {
     units,
     precision:
       typeof file.precision === 'number' ? file.precision : DEFAULT_PRECISION,
+    activeLoadCaseId:
+      typeof file.activeLoadCaseId === 'string' ? file.activeLoadCaseId : null,
     model: file.model as ModelSnapshot,
   };
 }
