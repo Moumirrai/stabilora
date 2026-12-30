@@ -14,6 +14,20 @@ import { NodeMesh } from '../viewport/rendering/primitives/NodeMesh';
 import { InstancedBeamLineGroup } from '../viewport/rendering/primitives/InstancedBeamLineGroup';
 import { SupportMesh } from '../viewport/rendering/primitives/SupportMesh';
 import { ReactionMesh } from '../viewport/rendering/primitives/ReactionMesh';
+import { EnvelopeChannels } from '../viewport/rendering/primitives/EnvelopeChannels';
+import { GlyphMesh } from '../viewport/rendering/primitives/GlyphMesh';
+import { ENVELOPE_STYLE } from '../viewport/rendering/primitives/EnvelopeMesh';
+import {
+  DEFAULT_LOAD_COLOR,
+  DEFAULT_LOAD_GLYPH_SIZE,
+  DEFAULT_LOAD_GLYPH_STROKE,
+  LOAD_ENVELOPE_CHANNEL,
+} from '../viewport/rendering/primitives/loadStyle';
+import {
+  LOAD_GLYPH_DEFS,
+  type LoadGlyphName,
+} from '../viewport/rendering/glyphs/loadGlyphs';
+import { collectLoadDisplay } from './loads/collectLoadDisplay';
 import type {
   ViewportCaptureOptions,
   ViewportEngine,
@@ -23,6 +37,7 @@ import {
   LabelLayer,
   type LabelLayerOptions,
 } from '../viewport/rendering/labels/LabelLayer';
+import { LoadLabels } from './LoadLabels';
 import { NodeLabels } from './NodeLabels';
 import { REACTION_LABEL_CHANNEL, ReactionLabels } from './ReactionLabels';
 import { SelectionController } from './SelectionController';
@@ -103,11 +118,14 @@ export class Scene {
   readonly beamGroup: InstancedBeamLineGroup;
   private readonly supportMesh: SupportMesh;
   private readonly reactionMesh: ReactionMesh;
+  private readonly loadEnvelopes: EnvelopeChannels;
+  private readonly loadGlyphs: GlyphMesh<LoadGlyphName>;
   readonly selection = new SelectionController();
 
   readonly labels: LabelLayer;
   readonly nodeLabels: NodeLabels;
   readonly reactionLabels: ReactionLabels;
+  readonly loadLabels: LoadLabels;
 
   private reactionData: ReactionDatum[] = [];
   private reactionsVisible = true;
@@ -157,7 +175,23 @@ export class Scene {
     this.supportMesh = new SupportMesh(viewport.camera.cameraUniforms);
     this.reactionMesh = new ReactionMesh(viewport.camera.cameraUniforms);
     this.reactionMesh.visible = false;
+    this.loadEnvelopes = new EnvelopeChannels(viewport.camera.cameraUniforms);
+    this.loadEnvelopes.ensureChannel(LOAD_ENVELOPE_CHANNEL, {
+      style: ENVELOPE_STYLE,
+      color: DEFAULT_LOAD_COLOR,
+      visible: false,
+    });
+    this.loadGlyphs = new GlyphMesh(viewport.camera.cameraUniforms, {
+      defs: LOAD_GLYPH_DEFS,
+      size: DEFAULT_LOAD_GLYPH_SIZE,
+      stroke: DEFAULT_LOAD_GLYPH_STROKE,
+      color: DEFAULT_LOAD_COLOR,
+      label: 'LoadMesh',
+    });
+    this.loadGlyphs.visible = false;
 
+    viewport.worldContainer.addChild(this.loadEnvelopes);
+    viewport.worldContainer.addChild(this.loadGlyphs);
     viewport.worldContainer.addChild(this.beamGroup);
     viewport.worldContainer.addChild(this.supportMesh);
     viewport.worldContainer.addChild(this.reactionMesh);
@@ -165,6 +199,7 @@ export class Scene {
 
     this.nodeLabels = new NodeLabels(this.model, this.labels);
     this.reactionLabels = new ReactionLabels(this.labels, viewport);
+    this.loadLabels = new LoadLabels(this.labels, viewport);
     this.unsubOnChange = this.repository.onChange((event) => {
       if (event.type === 'reset') {
         this.onModelRestored();
@@ -219,6 +254,7 @@ export class Scene {
 
   renderSync(): void {
     this.renderSceneGeometry();
+    this.renderLoads();
     this.renderSupports();
     this.viewport.requestRender();
   }
@@ -257,6 +293,18 @@ export class Scene {
     this.beamGroup.submit(i);
   }
 
+  private renderLoads(): void {
+    const display = collectLoadDisplay(this.model, this.activeLoadCaseId);
+    this.loadEnvelopes.setStrips(LOAD_ENVELOPE_CHANNEL, display.strips);
+    this.loadEnvelopes.setVisible(
+      LOAD_ENVELOPE_CHANNEL,
+      display.strips.length > 0
+    );
+    this.loadGlyphs.update(display.glyphs);
+    this.loadGlyphs.visible = display.glyphs.length > 0;
+    this.loadLabels.update(display.labels);
+  }
+
   private renderSupports(): void {
     const instances = collectSupportInstances(this.model);
     this.supportMesh.update(instances);
@@ -280,6 +328,7 @@ export class Scene {
     if (id !== null && !this.model.loadCases.has(id)) return;
     const next = resolveActiveLoadCaseId([...this.model.loadCases.keys()], id);
     if (!this.setActiveLoadCaseState(next)) return;
+    this.renderLoads();
     this.scheduleSolve();
     this.viewport.requestRender();
   }
@@ -354,7 +403,12 @@ export class Scene {
     const bounds = this.viewBounds() ?? EMPTY_VIEW_BOUNDS;
     return this.viewport.captureCanvas(bounds, {
       ...options,
-      hidden: [...(options?.hidden ?? []), this.reactionMesh],
+      hidden: [
+        ...(options?.hidden ?? []),
+        this.reactionMesh,
+        this.loadEnvelopes,
+        this.loadGlyphs,
+      ],
     });
   }
 
@@ -618,11 +672,14 @@ export class Scene {
     this.unsubOnChange();
     this.nodeLabels.dispose();
     this.reactionLabels.dispose();
+    this.loadLabels.dispose();
     this.labels.dispose();
     this.nodeMesh.destroy();
     this.beamGroup.destroy();
     this.supportMesh.destroy();
     this.reactionMesh.destroy();
+    this.loadEnvelopes.destroy();
+    this.loadGlyphs.destroy();
     this.solver.destroy();
   }
 }
