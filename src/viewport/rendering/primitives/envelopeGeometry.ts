@@ -1,0 +1,146 @@
+export type EnvelopePattern =
+  | 'hatch'
+  | 'arrows'
+  | 'axialArrowsForward'
+  | 'axialArrowsBackward'
+  | 'none';
+export type EnvelopePoint = readonly [number, number];
+export type EnvelopeColor = readonly [number, number, number];
+
+export interface EnvelopeStrip {
+  start: EnvelopePoint;
+  end: EnvelopePoint;
+  widthStart: number;
+  widthEnd: number;
+  sStart: number;
+  sEnd: number;
+  color?: EnvelopeColor;
+  alpha?: number;
+  pattern?: EnvelopePattern;
+  capStart?: boolean;
+  capEnd?: boolean;
+  patternStart?: number;
+  patternEnd?: number;
+}
+
+export interface EnvelopeAppearance {
+  color?: EnvelopeColor;
+  alpha?: number;
+  pattern?: EnvelopePattern;
+}
+
+export interface EnvelopeSample {
+  t: number;
+  width: number;
+}
+
+export interface SampledEnvelopeOptions extends EnvelopeAppearance {
+  start: EnvelopePoint;
+  end: EnvelopePoint;
+  samples: readonly EnvelopeSample[];
+}
+
+export interface LinearEnvelopeOptions extends EnvelopeAppearance {
+  start: EnvelopePoint;
+  end: EnvelopePoint;
+  widthStart: number;
+  widthEnd: number;
+}
+
+export interface EnvelopeFunctionOptions extends EnvelopeAppearance {
+  start: EnvelopePoint;
+  end: EnvelopePoint;
+  width: (t: number) => number;
+  segments?: number;
+  breakpoints?: readonly number[];
+}
+
+export function buildEnvelopeFromSamples(
+  options: SampledEnvelopeOptions
+): EnvelopeStrip[] {
+  const { start, end, samples, color, alpha, pattern } = options;
+  if (samples.length < 2) return [];
+
+  const dx = end[0] - start[0];
+  const dz = end[1] - start[1];
+  const length = Math.hypot(dx, dz);
+  if (length <= 1e-9) return [];
+
+  const segments: { t0: number; w0: number; t1: number; w1: number }[] = [];
+  const addSegment = (t0: number, w0: number, t1: number, w1: number) => {
+    if (t1 - t0 <= 1e-9) return;
+    if (Math.abs(w0) <= 1e-12) w0 = 0;
+    if (Math.abs(w1) <= 1e-12) w1 = 0;
+    if (w0 === 0 && w1 === 0) return;
+
+    if (w0 * w1 < 0) {
+      const tc =
+        t0 + ((t1 - t0) * Math.abs(w0)) / (Math.abs(w0) + Math.abs(w1));
+      if (tc > t0 + 1e-9 && tc < t1 - 1e-9) {
+        addSegment(t0, w0, tc, 0);
+        addSegment(tc, 0, t1, w1);
+        return;
+      }
+      // The crossing is effectively at an endpoint; snap it so the strip
+      // keeps a consistent sign, as the vertex shader assumes.
+      if (tc <= t0 + 1e-9) w0 = 0;
+      else w1 = 0;
+    }
+    segments.push({ t0, w0, t1, w1 });
+  };
+
+  for (let i = 0; i < samples.length - 1; i++) {
+    const a = samples[i];
+    const b = samples[i + 1];
+    addSegment(a.t, a.width, b.t, b.width);
+  }
+  if (segments.length === 0) return [];
+
+  return segments.map((segment, index) => {
+    const { t0, w0, t1, w1 } = segment;
+    return {
+      start: [start[0] + dx * t0, start[1] + dz * t0] as const,
+      end: [start[0] + dx * t1, start[1] + dz * t1] as const,
+      widthStart: w0,
+      widthEnd: w1,
+      sStart: t0 * length,
+      sEnd: t1 * length,
+      color,
+      alpha,
+      pattern,
+      capStart: index === 0,
+      capEnd: index === segments.length - 1,
+      patternStart: 0,
+      patternEnd: length,
+    };
+  });
+}
+
+export function buildLinearEnvelope(
+  options: LinearEnvelopeOptions
+): EnvelopeStrip[] {
+  return buildEnvelopeFromSamples({
+    ...options,
+    samples: [
+      { t: 0, width: options.widthStart },
+      { t: 1, width: options.widthEnd },
+    ],
+  });
+}
+
+export function buildSampledEnvelope(
+  options: EnvelopeFunctionOptions
+): EnvelopeStrip[] {
+  const segments = Math.max(1, Math.floor(options.segments ?? 32));
+  const ts = new Set<number>([0, 1]);
+  for (let i = 0; i <= segments; i++) ts.add(i / segments);
+  for (const t of options.breakpoints ?? []) {
+    if (t > 0 && t < 1) ts.add(t);
+  }
+  const sorted = [...ts].sort((a, b) => a - b);
+  const unique = sorted.filter((t, i) => i === 0 || t - sorted[i - 1] > 1e-9);
+  return buildEnvelopeFromSamples({
+    ...options,
+    samples: unique.map((t) => ({ t, width: options.width(t) })),
+  });
+}
