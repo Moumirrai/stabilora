@@ -1,7 +1,7 @@
 import { Node, Transaction, UpdateNodeOperation } from '@stabilora/arcora';
 import { MousePointer } from '@lucide/svelte';
 import { CommandId } from '../commands/commandIds';
-import type { HitResult } from '../spatial/hitTest';
+import type { HitResult } from '../spatial/HitIndex';
 import type { Scene } from '../scene/Scene';
 import type { ViewportPointerEvent } from '../viewport/ViewportEngine';
 import {

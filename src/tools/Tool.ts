@@ -1,5 +1,5 @@
 import type { Component } from 'svelte';
-import type { HitResult } from '../spatial/hitTest';
+import type { HitResult } from '../spatial/HitIndex';
 import type { Scene } from '../scene/Scene';
 import type { ViewportPointerEvent } from '../viewport/ViewportEngine';
 import type { CommandShortcut } from '../commands/shortcuts';

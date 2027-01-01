@@ -1,13 +1,13 @@
-import { SpatialItemType } from '../spatial/ISpatialItem';
-import type { PickEntity } from '../spatial/hitTest';
 import {
-  segmentIntersectsBox,
-  type Box2,
-  type Vec2,
-} from '../spatial/geometry';
+  excludeParts,
+  type BoxSelectionMode,
+  type HitFilter,
+  type PickEntity,
+} from '../spatial/HitIndex';
+import type { Box2, Vec2 } from '../spatial/geometry';
 import type { Scene } from './Scene';
 
-export type BoxSelectionMode = 'touch' | 'inside';
+export type { BoxSelectionMode };
 
 export function selectionBoxMode(
   originScreenX: number,
@@ -25,41 +25,13 @@ export function selectionBoxFromWorld(a: Vec2, b: Vec2): Box2 {
   };
 }
 
+const DEFAULT_BOX_FILTER = excludeParts('label');
+
 export function entitiesInSelectionBox(
   scene: Scene,
   box: Box2,
-  mode: BoxSelectionMode
+  mode: BoxSelectionMode,
+  filter: HitFilter = DEFAULT_BOX_FILTER
 ): PickEntity[] {
-  const query = {
-    minX: box.minX,
-    minY: box.minZ,
-    maxX: box.maxX,
-    maxY: box.maxZ,
-  };
-  const items =
-    mode === 'inside'
-      ? scene.spatialIndex.searchContained(query)
-      : scene.spatialIndex.search(query);
-  const entities: PickEntity[] = [];
-
-  for (const item of items) {
-    if (item.type === SpatialItemType.Node) {
-      const node = scene.model.nodes.get(item.id);
-      if (node) entities.push(node);
-      continue;
-    }
-
-    const element = scene.model.elements.get(item.id);
-    if (!element) continue;
-    if (mode === 'inside') {
-      entities.push(element);
-      continue;
-    }
-    const a = scene.model.nodes.get(element.nodeIDs[0]);
-    const b = scene.model.nodes.get(element.nodeIDs[1]);
-    if (a && b && segmentIntersectsBox(a.pos, b.pos, box)) {
-      entities.push(element);
-    }
-  }
-  return entities;
+  return scene.hitIndex.boxSelect({ box, mode, filter });
 }

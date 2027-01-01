@@ -1,4 +1,4 @@
-import type { HitResult } from '../spatial/hitTest';
+import type { HitResult } from '../spatial/HitIndex';
 import type { Scene } from './Scene';
 import type {
   ViewportEngine,

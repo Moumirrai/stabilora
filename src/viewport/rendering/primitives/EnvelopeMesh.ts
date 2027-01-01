@@ -7,7 +7,15 @@ import {
   UniformGroup,
 } from 'pixi.js';
 import type { CameraUniforms } from './CameraUniforms';
-import type { EnvelopeColor, EnvelopeStrip } from './envelopeGeometry';
+import {
+  envelopeOutlineSegments,
+  type EnvelopeColor,
+  type EnvelopeStrip,
+} from './envelopeGeometry';
+import {
+  LOAD_ENVELOPE_STYLE,
+  type EnvelopeStyle,
+} from './envelopeStyle';
 import envelopeVertexShader from './shaders/envelope.vert.glsl?raw';
 import envelopeFragmentShader from './shaders/envelope.frag.glsl?raw';
 import outlineVertexShader from './shaders/envelopeOutline.vert.glsl?raw';
@@ -20,33 +28,7 @@ export type {
   EnvelopeStrip,
 } from './envelopeGeometry';
 
-export interface EnvelopeStyle {
-  patternSpacing: number;
-  snapRatio: number;
-  thickness: number;
-  arrowHeadLength: number;
-  arrowHeadWidth: number;
-  patternSize: number;
-  widthScale: number;
-  fillOpacity: number;
-  fillColor: EnvelopeColor | null;
-}
-
-export const DEFAULT_ENVELOPE_STYLE: EnvelopeStyle = {
-  patternSpacing: 28,
-  snapRatio: 2,
-  thickness: 1.25,
-  arrowHeadLength: 6,
-  arrowHeadWidth: 5.5,
-  patternSize: 1,
-  widthScale: 1,
-  fillOpacity: 0.05,
-  fillColor: null,
-};
-
-export const ENVELOPE_STYLE: Partial<EnvelopeStyle> = {
-  patternSize: 1.5,
-};
+export type { EnvelopeStyle } from './envelopeStyle';
 
 interface OutlineSegment {
   start: readonly [number, number];
@@ -76,33 +58,10 @@ function buildOutlineSegments(
 ): OutlineSegment[] {
   const out: OutlineSegment[] = [];
   for (const strip of strips) {
-    const [sx, sz] = strip.start;
-    const [ex, ez] = strip.end;
-    const dx = ex - sx;
-    const dz = ez - sz;
-    const len = Math.hypot(dx, dz);
-    if (len <= 1e-9) continue;
-
-    const nx = -dz / len;
-    const nz = dx / len;
-    const w0 = strip.widthStart * widthScale;
-    const w1 = strip.widthEnd * widthScale;
-    const e0x = sx + nx * w0;
-    const e0z = sz + nz * w0;
-    const e1x = ex + nx * w1;
-    const e1z = ez + nz * w1;
     const color: EnvelopeColor = strip.color ?? [1, 1, 1];
     const alpha = strip.alpha ?? 1;
-
-    out.push({ start: [sx, sz], end: [ex, ez], color, alpha });
-    if (Math.abs(w0) > 1e-9 || Math.abs(w1) > 1e-9) {
-      out.push({ start: [e0x, e0z], end: [e1x, e1z], color, alpha });
-    }
-    if (strip.capStart !== false && Math.abs(w0) > 1e-9) {
-      out.push({ start: [e0x, e0z], end: [sx, sz], color, alpha });
-    }
-    if (strip.capEnd !== false && Math.abs(w1) > 1e-9) {
-      out.push({ start: [e1x, e1z], end: [ex, ez], color, alpha });
+    for (const segment of envelopeOutlineSegments(strip, widthScale)) {
+      out.push({ ...segment, color, alpha });
     }
   }
   return out;
@@ -380,7 +339,7 @@ export class EnvelopeMesh extends Container {
 
   constructor(cameraUniforms: CameraUniforms, style?: Partial<EnvelopeStyle>) {
     super();
-    this.style = { ...DEFAULT_ENVELOPE_STYLE, ...style };
+    this.style = { ...LOAD_ENVELOPE_STYLE, ...style };
     this.fillMesh = new EnvelopeFillMesh(cameraUniforms, this.style);
     this.outlineMesh = new EnvelopeOutlineMesh(
       cameraUniforms,

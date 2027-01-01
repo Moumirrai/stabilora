@@ -144,3 +144,98 @@ export function buildSampledEnvelope(
     samples: unique.map((t) => ({ t, width: options.width(t) })),
   });
 }
+
+export interface EnvelopeOutlineSegment {
+  start: EnvelopePoint;
+  end: EnvelopePoint;
+}
+
+export function envelopeOutlineSegments(
+  strip: EnvelopeStrip,
+  widthScale = 1
+): EnvelopeOutlineSegment[] {
+  const [sx, sz] = strip.start;
+  const [ex, ez] = strip.end;
+  const dx = ex - sx;
+  const dz = ez - sz;
+  const len = Math.hypot(dx, dz);
+  if (len <= 1e-9) return [];
+
+  const nx = -dz / len;
+  const nz = dx / len;
+  const w0 = strip.widthStart * widthScale;
+  const w1 = strip.widthEnd * widthScale;
+  const e0x = sx + nx * w0;
+  const e0z = sz + nz * w0;
+  const e1x = ex + nx * w1;
+  const e1z = ez + nz * w1;
+
+  const segments: EnvelopeOutlineSegment[] = [
+    { start: [sx, sz], end: [ex, ez] },
+  ];
+  if (Math.abs(w0) > 1e-9 || Math.abs(w1) > 1e-9) {
+    segments.push({ start: [e0x, e0z], end: [e1x, e1z] });
+  }
+  if (strip.capStart !== false && Math.abs(w0) > 1e-9) {
+    segments.push({ start: [e0x, e0z], end: [sx, sz] });
+  }
+  if (strip.capEnd !== false && Math.abs(w1) > 1e-9) {
+    segments.push({ start: [e1x, e1z], end: [ex, ez] });
+  }
+  return segments;
+}
+
+export interface EnvelopeStripBounds {
+  minX: number;
+  minZ: number;
+  maxX: number;
+  maxZ: number;
+}
+
+export function envelopeStripBounds(
+  strip: EnvelopeStrip,
+  widthScale = 1
+): EnvelopeStripBounds {
+  const [sx, sz] = strip.start;
+  const [ex, ez] = strip.end;
+  const dx = ex - sx;
+  const dz = ez - sz;
+  const len = Math.hypot(dx, dz);
+  const nx = len > 1e-9 ? -dz / len : 0;
+  const nz = len > 1e-9 ? dx / len : 1;
+  const w0 = strip.widthStart * widthScale;
+  const w1 = strip.widthEnd * widthScale;
+  const x0 = sx + nx * w0;
+  const z0 = sz + nz * w0;
+  const x1 = ex + nx * w1;
+  const z1 = ez + nz * w1;
+  return {
+    minX: Math.min(sx, ex, x0, x1),
+    minZ: Math.min(sz, ez, z0, z1),
+    maxX: Math.max(sx, ex, x0, x1),
+    maxZ: Math.max(sz, ez, z0, z1),
+  };
+}
+
+export function pointInEnvelopeStrip(
+  px: number,
+  pz: number,
+  strip: EnvelopeStrip
+): boolean {
+  const [sx, sz] = strip.start;
+  const [ex, ez] = strip.end;
+  const dx = ex - sx;
+  const dz = ez - sz;
+  const lenSq = dx * dx + dz * dz;
+  if (lenSq <= 1e-18) return false;
+  const len = Math.sqrt(lenSq);
+  const t = ((px - sx) * dx + (pz - sz) * dz) / lenSq;
+  if (t < 0 || t > 1) return false;
+  const nx = -dz / len;
+  const nz = dx / len;
+  const lateral = (px - sx) * nx + (pz - sz) * nz;
+  const width = strip.widthStart + (strip.widthEnd - strip.widthStart) * t;
+  return (
+    lateral >= Math.min(0, width) - 1e-9 && lateral <= Math.max(0, width) + 1e-9
+  );
+}

@@ -3,6 +3,7 @@
  * change; stream labels are rewritten on every `beginStream`..`endStream` pass.
  * Camera changes only touch uniforms.
  */
+import type { Box2 } from '../../../spatial/geometry';
 import {
   Buffer,
   BufferUsage,
@@ -21,6 +22,7 @@ import {
 } from './labelShader';
 import { parseMsdfAtlas, type MsdfAtlasData, type MsdfFont } from './msdfAtlas';
 import {
+  blockTopEm,
   BYTES_PER_GLYPH,
   channelOfFlags,
   clampChannel,
@@ -38,6 +40,11 @@ import {
 } from './textLayout';
 
 export type LabelId = string;
+
+export interface StaticLabelBounds {
+  id: LabelId;
+  bounds: Box2;
+}
 export type { AlignX, AlignY };
 
 export interface LabelOptions {
@@ -82,6 +89,12 @@ interface StaticRecord {
   /** Laid-out glyph instances (FLOATS_PER_GLYPH each); may be larger than `glyphCount`. */
   data: Float32Array;
   glyphCount: number;
+  bounds: {
+    minX: number;
+    minY: number;
+    maxX: number;
+    maxY: number;
+  } | null;
 }
 
 export const DEFAULT_LABEL_FONT_SIZE_PX = 12;
@@ -311,6 +324,7 @@ export class LabelSystem {
       visible: options.visible ?? true,
       data: EMPTY_GLYPHS,
       glyphCount: 0,
+      bounds: null,
     };
     this.records.set(rec.id, rec);
     this.writeStatic(rec);
@@ -385,8 +399,23 @@ export class LabelSystem {
         translateGlyphs(rec.data, 0, n, rec.ox, rec.oy);
       }
       rec.glyphCount = n;
+      const top = blockTopEm(this.font, this.metrics.lineCount, rec.alignY);
+      const width = this.metrics.widthEm;
+      const left =
+        rec.alignX === 'center'
+          ? -width * 0.5
+          : rec.alignX === 'right'
+            ? -width
+            : 0;
+      rec.bounds = {
+        minX: left + rec.ox,
+        maxX: left + width + rec.ox,
+        minY: top + rec.oy,
+        maxY: top + this.metrics.heightEm + rec.oy,
+      };
     } else {
       rec.glyphCount = 0;
+      rec.bounds = null;
     }
 
     this.staticDirty = true;
@@ -459,6 +488,48 @@ export class LabelSystem {
     console.warn(
       `LabelSystem: stream glyph capacity (${this.maxStreamGlyphs}) exceeded; extra labels dropped.`
     );
+  }
+
+  /**
+   * Laid-out bounds of static labels in world space. The rendered label size
+   * is fixed in pixels, so bounds depend on the camera scale.
+   */
+  staticLabelBounds(
+    scale: number,
+    accept?: (id: LabelId) => boolean
+  ): StaticLabelBounds[] {
+    const out: StaticLabelBounds[] = [];
+    const sizes = this.shared.channelFontSizes;
+    const safeScale = scale || 1;
+    for (const rec of this.records.values()) {
+      if (!rec.visible || !rec.bounds) continue;
+      if (accept && !accept(rec.id)) continue;
+      const channel = channelOfFlags(rec.flags);
+      if (this.channelVisible[channel] === 0) continue;
+
+      const { bounds } = rec;
+      const cx = (bounds.minX + bounds.maxX) * 0.5;
+      const cy = (bounds.minY + bounds.maxY) * 0.5;
+      const hx = (bounds.maxX - bounds.minX) * 0.5;
+      const hy = (bounds.maxY - bounds.minY) * 0.5;
+      const emWorld = sizes[channel] / safeScale;
+      const cos = Math.cos(rec.rotation);
+      const sin = Math.sin(rec.rotation);
+      const centerX = rec.x + (cx * cos - cy * sin) * emWorld;
+      const centerZ = rec.y + (cx * sin + cy * cos) * emWorld;
+      const halfW = (hx * Math.abs(cos) + hy * Math.abs(sin)) * emWorld;
+      const halfH = (hx * Math.abs(sin) + hy * Math.abs(cos)) * emWorld;
+      out.push({
+        id: rec.id,
+        bounds: {
+          minX: centerX - halfW,
+          maxX: centerX + halfW,
+          minZ: centerZ - halfH,
+          maxZ: centerZ + halfH,
+        },
+      });
+    }
+    return out;
   }
 
   /**

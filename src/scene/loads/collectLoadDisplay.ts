@@ -34,6 +34,7 @@ export interface LoadDisplayOptions {
 }
 
 export interface LoadForceLabel {
+  loadId: string;
   kind: 'force';
   value: number;
   x: number;
@@ -42,6 +43,7 @@ export interface LoadForceLabel {
 }
 
 export interface LoadMomentLabel {
+  loadId: string;
   kind: 'moment';
   value: number;
   x: number;
@@ -50,6 +52,7 @@ export interface LoadMomentLabel {
 }
 
 export interface LoadDistributedLabel {
+  loadId: string;
   kind: 'distributed';
   value: number;
   x: number;
@@ -63,9 +66,14 @@ export type LoadLabelDatum =
   | LoadMomentLabel
   | LoadDistributedLabel;
 
+export type LoadDisplayStrip = EnvelopeStrip & { loadId: string };
+export type LoadDisplayGlyph = GlyphInstance<LoadGlyphName> & {
+  loadId: string;
+};
+
 export interface LoadDisplay {
-  strips: EnvelopeStrip[];
-  glyphs: GlyphInstance<LoadGlyphName>[];
+  strips: LoadDisplayStrip[];
+  glyphs: LoadDisplayGlyph[];
   labels: LoadLabelDatum[];
   widthScale: number;
 }
@@ -139,6 +147,7 @@ function pointAt({ start, end }: ElementGeometry, t: number): [number, number] {
 }
 
 function appendDistributedLabels(
+  loadId: string,
   labels: LoadLabelDatum[],
   geometry: ElementGeometry,
   q1: number,
@@ -161,6 +170,7 @@ function appendDistributedLabels(
     const h = Math.abs(q) * widthScale;
     const [x, z] = pointAt(geometry, t);
     labels.push({
+      loadId,
       kind: 'distributed',
       value: Math.abs(q),
       x: x + outX * h,
@@ -172,7 +182,8 @@ function appendDistributedLabels(
 }
 
 function appendForce(
-  out: GlyphInstance<LoadGlyphName>[],
+  loadId: string,
+  out: LoadDisplayGlyph[],
   labels: LoadLabelDatum[],
   x: number,
   z: number,
@@ -183,12 +194,13 @@ function appendForce(
   const magnitude = Math.hypot(gx, gz);
   if (magnitude <= EPSILON) return;
   const angle = bodyAngleToward(-gx, -gz);
-  out.push({ x, z, angle, glyph: 'loadArrow' });
-  labels.push({ kind: 'force', value: magnitude, x, z, angle });
+  out.push({ x, z, angle, glyph: 'loadArrow', loadId });
+  labels.push({ loadId, kind: 'force', value: magnitude, x, z, angle });
 }
 
 function appendMoment(
-  out: GlyphInstance<LoadGlyphName>[],
+  loadId: string,
+  out: LoadDisplayGlyph[],
   labels: LoadLabelDatum[],
   x: number,
   z: number,
@@ -196,12 +208,13 @@ function appendMoment(
 ): void {
   if (!Number.isFinite(my) || Math.abs(my) <= EPSILON) return;
   const glyph = my >= 0 ? 'loadMomentCcw' : 'loadMomentCw';
-  out.push({ x, z, angle: 0, glyph });
-  labels.push({ kind: 'moment', value: Math.abs(my), x, z, glyph });
+  out.push({ x, z, angle: 0, glyph, loadId });
+  labels.push({ loadId, kind: 'moment', value: Math.abs(my), x, z, glyph });
 }
 
 function appendTransverseEnvelope(
-  out: EnvelopeStrip[],
+  loadId: string,
+  out: LoadDisplayStrip[],
   geometry: ElementGeometry,
   qStart: number,
   qEnd: number,
@@ -210,19 +223,20 @@ function appendTransverseEnvelope(
   if (Math.abs(qStart) <= EPSILON && Math.abs(qEnd) <= EPSILON) {
     return;
   }
-  out.push(
-    ...buildLinearEnvelope({
-      start: geometry.start,
-      end: geometry.end,
-      widthStart: qStart * widthScale,
-      widthEnd: qEnd * widthScale,
-      pattern: 'arrows',
-    })
-  );
+  for (const strip of buildLinearEnvelope({
+    start: geometry.start,
+    end: geometry.end,
+    widthStart: qStart * widthScale,
+    widthEnd: qEnd * widthScale,
+    pattern: 'arrows',
+  })) {
+    out.push({ ...strip, loadId });
+  }
 }
 
 function appendAxialEnvelope(
-  out: EnvelopeStrip[],
+  loadId: string,
+  out: LoadDisplayStrip[],
   geometry: ElementGeometry,
   qStart: number,
   qEnd: number,
@@ -242,6 +256,7 @@ function appendAxialEnvelope(
     const positive = strip.widthStart + strip.widthEnd >= 0;
     out.push({
       ...strip,
+      loadId,
       widthStart: Math.abs(strip.widthStart),
       widthEnd: Math.abs(strip.widthEnd),
       pattern: positive ? 'axialArrowsForward' : 'axialArrowsBackward',
@@ -256,18 +271,18 @@ export function collectLoadDisplay(
 ): LoadDisplay {
   if (!loadCaseId) return { strips: [], glyphs: [], labels: [], widthScale: 1 };
 
-  const activeLoads: Record<string, unknown>[] = [];
-  for (const value of model.loads.values()) {
+  const activeLoads: [string, Record<string, unknown>][] = [];
+  for (const [loadId, value] of model.loads) {
     if (!isRecord(value)) continue;
     if (value.loadCaseID !== loadCaseId) continue;
-    activeLoads.push(value);
+    activeLoads.push([loadId, value]);
   }
 
   let maxMagnitude = 0;
   const trackScale = (magnitude: number) => {
     maxMagnitude = Math.max(maxMagnitude, Math.abs(magnitude));
   };
-  for (const load of activeLoads) {
+  for (const [, load] of activeLoads) {
     if (typeof load.nodeID === 'string' || typeof load.elementID !== 'string') {
       continue;
     }
@@ -280,20 +295,20 @@ export function collectLoadDisplay(
     options.widthScale ??
     (maxMagnitude > EPSILON ? targetHeight / maxMagnitude : 1);
 
-  const strips: EnvelopeStrip[] = [];
-  const glyphs: GlyphInstance<LoadGlyphName>[] = [];
+  const strips: LoadDisplayStrip[] = [];
+  const glyphs: LoadDisplayGlyph[] = [];
   const labels: LoadLabelDatum[] = [];
 
-  for (const load of activeLoads) {
+  for (const [loadId, load] of activeLoads) {
     if (typeof load.nodeID === 'string') {
       const force = readNumbers(load, ['Fx', 'Fz']);
       if (!force) continue;
       const node = model.nodes.get(load.nodeID);
       if (!node) continue;
       const [fx, fz] = force;
-      appendForce(glyphs, labels, node.pos.x, node.pos.z, fx, fz);
+      appendForce(loadId, glyphs, labels, node.pos.x, node.pos.z, fx, fz);
       const my = typeof load.My === 'number' ? load.My : 0;
-      appendMoment(glyphs, labels, node.pos.x, node.pos.z, my);
+      appendMoment(loadId, glyphs, labels, node.pos.x, node.pos.z, my);
       continue;
     }
 
@@ -308,17 +323,25 @@ export function collectLoadDisplay(
       const [x, z] = pointAt(geometry, position);
       const gx = fx * geometry.dirX + fz * -geometry.dirZ;
       const gz = fx * geometry.dirZ + fz * geometry.dirX;
-      appendForce(glyphs, labels, x, z, gx, gz);
+      appendForce(loadId, glyphs, labels, x, z, gx, gz);
       const my = typeof load.My === 'number' ? load.My : 0;
-      appendMoment(glyphs, labels, x, z, my);
+      appendMoment(loadId, glyphs, labels, x, z, my);
       continue;
     }
 
     const d = readDistributed(load);
     if (!d) continue;
-    appendAxialEnvelope(strips, geometry, d.q1x, d.q2x, widthScale);
-    appendTransverseEnvelope(strips, geometry, d.q1z, d.q2z, widthScale);
+    appendAxialEnvelope(loadId, strips, geometry, d.q1x, d.q2x, widthScale);
+    appendTransverseEnvelope(
+      loadId,
+      strips,
+      geometry,
+      d.q1z,
+      d.q2z,
+      widthScale
+    );
     appendDistributedLabels(
+      loadId,
       labels,
       geometry,
       d.q1x,
@@ -328,6 +351,7 @@ export function collectLoadDisplay(
       'axial'
     );
     appendDistributedLabels(
+      loadId,
       labels,
       geometry,
       d.q1z,

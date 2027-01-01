@@ -1,6 +1,6 @@
 import type { Node } from '@stabilora/arcora';
 import { describe, expect, it } from 'vitest';
-import type { HitResult } from '../spatial/hitTest';
+import type { HitResult } from '../spatial/HitIndex';
 import { EventEmitter } from '../utils/EventEmitter';
 import type {
   ViewportEngine,

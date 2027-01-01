@@ -4,19 +4,19 @@ import {
   Solver,
   type SolveResult,
 } from '@stabilora/arcora';
-import { SpatialIndex } from '../spatial/SpatialIndex';
 import {
-  hitTestPrecise,
+  HitIndex,
+  type HitEntry,
   type HitResult,
   type PickEntity,
-} from '../spatial/hitTest';
+} from '../spatial/HitIndex';
 import { NodeMesh } from '../viewport/rendering/primitives/NodeMesh';
 import { InstancedBeamLineGroup } from '../viewport/rendering/primitives/InstancedBeamLineGroup';
 import { SupportMesh } from '../viewport/rendering/primitives/SupportMesh';
 import { ReactionMesh } from '../viewport/rendering/primitives/ReactionMesh';
 import { EnvelopeChannels } from '../viewport/rendering/primitives/EnvelopeChannels';
 import { GlyphMesh } from '../viewport/rendering/primitives/GlyphMesh';
-import { ENVELOPE_STYLE } from '../viewport/rendering/primitives/EnvelopeMesh';
+import { LOAD_ENVELOPE_STYLE } from '../viewport/rendering/primitives/envelopeStyle';
 import {
   DEFAULT_LOAD_COLOR,
   DEFAULT_LOAD_GLYPH_SIZE,
@@ -27,7 +27,11 @@ import {
   LOAD_GLYPH_DEFS,
   type LoadGlyphName,
 } from '../viewport/rendering/glyphs/loadGlyphs';
-import { collectLoadDisplay } from './loads/collectLoadDisplay';
+import {
+  collectLoadDisplay,
+  type LoadDisplay,
+} from './loads/collectLoadDisplay';
+import { collectLoadHitEntries } from './loads/loadHitEntries';
 import type {
   ViewportCaptureOptions,
   ViewportEngine,
@@ -112,7 +116,7 @@ export class Scene {
   readonly model: Model;
   readonly solver: Solver;
   readonly repository: ModelRepository;
-  readonly spatialIndex: SpatialIndex;
+  readonly hitIndex: HitIndex;
 
   readonly nodeMesh: NodeMesh;
   readonly beamGroup: InstancedBeamLineGroup;
@@ -120,6 +124,12 @@ export class Scene {
   private readonly reactionMesh: ReactionMesh;
   private readonly loadEnvelopes: EnvelopeChannels;
   private readonly loadGlyphs: GlyphMesh<LoadGlyphName>;
+  private loadDisplay: LoadDisplay = {
+    strips: [],
+    glyphs: [],
+    labels: [],
+    widthScale: 1,
+  };
   readonly selection = new SelectionController();
 
   readonly labels: LabelLayer;
@@ -132,6 +142,7 @@ export class Scene {
 
   readonly viewport: ViewportEngine;
   private unsubOnChange: () => void;
+  private unsubCamera: () => void;
   private unsubSolve: () => void;
   private unsubSelection: () => void;
   readonly interaction: InteractionController;
@@ -143,6 +154,7 @@ export class Scene {
   private solveScheduled = false;
   private solveFrame = 0;
   private pickRequest: PickRequest | null = null;
+  private hitOverlayScale = -1;
   private boxSelection: BoxSelection | null = null;
 
   // font load is cached; scene owns its label batch like the batches below
@@ -160,7 +172,7 @@ export class Scene {
     this.model = new Model();
     this.solver = new Solver(this.model);
     this.repository = new ModelRepository(this.model);
-    this.spatialIndex = new SpatialIndex();
+    this.hitIndex = new HitIndex();
 
     this.nodeMesh = new NodeMesh(viewport.viewportUniforms);
     this.beamGroup = new InstancedBeamLineGroup(
@@ -177,7 +189,7 @@ export class Scene {
     this.reactionMesh.visible = false;
     this.loadEnvelopes = new EnvelopeChannels(viewport.camera.cameraUniforms);
     this.loadEnvelopes.ensureChannel(LOAD_ENVELOPE_CHANNEL, {
-      style: ENVELOPE_STYLE,
+      style: LOAD_ENVELOPE_STYLE,
       color: DEFAULT_LOAD_COLOR,
       visible: false,
     });
@@ -200,6 +212,9 @@ export class Scene {
     this.nodeLabels = new NodeLabels(this.model, this.labels);
     this.reactionLabels = new ReactionLabels(this.labels, viewport);
     this.loadLabels = new LoadLabels(this.labels, viewport);
+    this.unsubCamera = viewport.camera.onUpdate.subscribe((camera) => {
+      if (camera.scale !== this.hitOverlayScale) this.refreshHitOverlay();
+    });
     this.unsubOnChange = this.repository.onChange((event) => {
       if (event.type === 'reset') {
         this.onModelRestored();
@@ -211,7 +226,7 @@ export class Scene {
           this.model.elements.get(entity.id) === entity
       );
       const changes = event.changes;
-      this.spatialIndex.sync(changes, this.model);
+      this.hitIndex.syncModel(changes, this.model);
       this.nodeLabels.sync(changes);
       this.reconcileActiveLoadCase();
       this.renderSync();
@@ -243,7 +258,7 @@ export class Scene {
     this.selection.clearSelection();
     this.selection.setHovered(null);
     this.solver.clear();
-    this.spatialIndex.rebuild(this.model);
+    this.hitIndex.rebuildModel(this.model);
     this.nodeLabels.syncAll();
     this.setActiveLoadCaseState(
       resolveActiveLoadCaseId([...this.model.loadCases.keys()], null)
@@ -295,6 +310,7 @@ export class Scene {
 
   private renderLoads(): void {
     const display = collectLoadDisplay(this.model, this.activeLoadCaseId);
+    this.loadDisplay = display;
     this.loadEnvelopes.setStrips(LOAD_ENVELOPE_CHANNEL, display.strips);
     this.loadEnvelopes.setVisible(
       LOAD_ENVELOPE_CHANNEL,
@@ -303,6 +319,20 @@ export class Scene {
     this.loadGlyphs.update(display.glyphs);
     this.loadGlyphs.visible = display.glyphs.length > 0;
     this.loadLabels.update(display.labels);
+    this.refreshHitOverlay();
+  }
+
+  private refreshHitOverlay(): void {
+    const scale = this.viewport.camera.getState().scale || 1;
+    this.hitOverlayScale = scale;
+    this.hitIndex.setVisualEntries(
+      collectLoadHitEntries(
+        this.loadDisplay,
+        this.model.loads,
+        this.loadLabels.getHitRects(),
+        scale
+      )
+    );
   }
 
   private renderSupports(): void {
@@ -422,12 +452,18 @@ export class Scene {
   }
 
   private viewBounds() {
-    const bbox = this.spatialIndex.boundingBox();
-    return bbox &&
-      isFinite(bbox.maxX - bbox.minX) &&
-      isFinite(bbox.maxY - bbox.minY)
-      ? bbox
-      : null;
+    let minX = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxZ = -Infinity;
+    for (const node of this.model.nodes.values()) {
+      minX = Math.min(minX, node.pos.x);
+      minZ = Math.min(minZ, node.pos.z);
+      maxX = Math.max(maxX, node.pos.x);
+      maxZ = Math.max(maxZ, node.pos.z);
+    }
+    if (!Number.isFinite(minX)) return null;
+    return { minX, minY: minZ, maxX, maxY: maxZ };
   }
 
   hitTest(
@@ -435,17 +471,15 @@ export class Scene {
     worldZ: number,
     tolerance: number
   ): HitResult | undefined {
-    const candidates = this.spatialIndex.searchNearest(
-      worldX,
-      worldZ,
-      tolerance
-    );
-    return hitTestPrecise(
-      this.model,
-      candidates,
-      { x: worldX, z: worldZ },
-      tolerance
-    );
+    const request = this.pickRequest;
+    const filter = request
+      ? (entry: HitEntry) => this.acceptsEntity(request, entry.entity)
+      : undefined;
+    return this.hitIndex.pick({
+      point: { x: worldX, z: worldZ },
+      tolerance,
+      filter,
+    });
   }
 
   get activePick(): PickRequest | null {
@@ -670,6 +704,7 @@ export class Scene {
     this.unsubSolve();
     this.unsubSelection();
     this.unsubOnChange();
+    this.unsubCamera();
     this.nodeLabels.dispose();
     this.reactionLabels.dispose();
     this.loadLabels.dispose();
