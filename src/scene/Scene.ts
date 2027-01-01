@@ -44,7 +44,7 @@ import {
 import { LoadLabels } from './LoadLabels';
 import { NodeLabels } from './NodeLabels';
 import { REACTION_LABEL_CHANNEL, ReactionLabels } from './ReactionLabels';
-import { SelectionController } from './SelectionController';
+import { SelectionController, type Selectable } from './SelectionController';
 import {
   entitiesInSelectionBox,
   selectionBoxFromWorld,
@@ -220,11 +220,7 @@ export class Scene {
         this.onModelRestored();
         return;
       }
-      this.selection.prune(
-        (entity) =>
-          this.model.nodes.get(entity.id) === entity ||
-          this.model.elements.get(entity.id) === entity
-      );
+      this.selection.prune((entity) => this.isSelectableEntity(entity));
       const changes = event.changes;
       this.hitIndex.syncModel(changes, this.model);
       this.nodeLabels.sync(changes);
@@ -391,6 +387,7 @@ export class Scene {
     if (id !== null && !this.model.loadCases.has(id)) return;
     const next = resolveActiveLoadCaseId([...this.model.loadCases.keys()], id);
     if (!this.setActiveLoadCaseState(next)) return;
+    this.selection.prune((entity) => this.isSelectableEntity(entity));
     this.renderLoads();
     this.scheduleSolve();
     this.viewport.requestRender();
@@ -513,6 +510,13 @@ export class Scene {
       tolerance,
       filter,
     });
+  }
+
+  private isSelectableEntity(entity: Selectable): boolean {
+    if (this.model.nodes.get(entity.id) === entity) return true;
+    if (this.model.elements.get(entity.id) === entity) return true;
+    const load = this.model.loads.get(entity.id);
+    return load === entity && load.loadCaseID === this.activeLoadCaseId;
   }
 
   get activePick(): PickRequest | null {

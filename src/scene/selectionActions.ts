@@ -1,7 +1,10 @@
 import {
   Element,
+  ElementLoad,
+  NodalLoad,
   Node,
   RemoveElementOperation,
+  RemoveLoadOperation,
   RemoveNodeOperation,
   Transaction,
 } from '@stabilora/arcora';
@@ -19,6 +22,12 @@ export function deleteSelection(scene: Scene): void {
       scene.model.elements.get(entity.id) === entity
     ) {
       transaction.addCommand(new RemoveElementOperation(entity.id));
+      count++;
+    } else if (
+      (entity instanceof NodalLoad || entity instanceof ElementLoad) &&
+      scene.model.loads.get(entity.id) === entity
+    ) {
+      transaction.addCommand(new RemoveLoadOperation(entity.id));
       count++;
     }
   }
