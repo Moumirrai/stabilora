@@ -32,6 +32,7 @@ import {
   type LoadDisplay,
 } from './loads/collectLoadDisplay';
 import { collectLoadHitEntries } from './loads/loadHitEntries';
+import { collectLabelHitEntries } from './labelHitEntries';
 import type {
   ViewportCaptureOptions,
   ViewportEngine,
@@ -297,6 +298,7 @@ export class Scene {
         this.selection.getState(glyph.loadId)
       )
     );
+    this.nodeLabels.updateStates((nodeId) => this.selection.getState(nodeId));
     this.loadLabels.updateStates((loadId) => this.selection.getState(loadId));
     this.viewport.requestRender();
   }
@@ -354,14 +356,19 @@ export class Scene {
   private refreshHitOverlay(): void {
     const scale = this.viewport.camera.getState().scale || 1;
     this.hitOverlayScale = scale;
-    this.hitIndex.setVisualEntries(
-      collectLoadHitEntries(
-        this.loadDisplay,
-        this.model.loads,
+    this.hitIndex.setVisualEntries([
+      ...collectLabelHitEntries(
+        this.nodeLabels.getHitRects(scale),
+        this.model.nodes,
+        'node'
+      ),
+      ...collectLabelHitEntries(
         this.loadLabels.getHitRects(),
-        scale
-      )
-    );
+        this.model.loads,
+        'load'
+      ),
+      ...collectLoadHitEntries(this.loadDisplay, this.model.loads, scale),
+    ]);
   }
 
   private renderSupports(): void {
@@ -453,10 +460,12 @@ export class Scene {
   /** Set the font size for a label channel (default 0). */
   setLabelSize(px: number, channel = 0): void {
     this.labels.setChannelFontSizePx(channel, px);
+    this.refreshHitOverlay();
   }
 
   setChannelVisible(channel: number, visible: boolean): void {
     this.labels.setChannelVisible(channel, visible);
+    this.refreshHitOverlay();
   }
 
   captureCanvas(options?: ViewportCaptureOptions): HTMLCanvasElement {

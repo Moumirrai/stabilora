@@ -1,10 +1,13 @@
 import type { Model, TransactionChanges } from '@stabilora/arcora';
 import type { LabelLayer } from '../viewport/rendering/labels/LabelLayer';
+import { StaticLabelBinding, type LabelHitRect } from './StaticLabelBinding';
 
 export const NODE_LABEL_CHANNEL = 1; // node-name labels
 
+const LABEL_PREFIX = 'node:';
+
 function labelId(nodeId: string): string {
-  return `node:${nodeId}`;
+  return `${LABEL_PREFIX}${nodeId}`;
 }
 
 /**
@@ -17,11 +20,13 @@ export class NodeLabels {
   private readonly model: Model;
   private readonly labels: LabelLayer;
   private readonly tracked = new Set<string>(); // labeled node ids
+  private readonly binding: StaticLabelBinding;
   private disposed = false;
 
   constructor(model: Model, labels: LabelLayer) {
     this.model = model;
     this.labels = labels;
+    this.binding = new StaticLabelBinding(labels);
   }
 
   sync(changes: TransactionChanges): void {
@@ -39,7 +44,7 @@ export class NodeLabels {
     for (const [, change] of changes.removed) {
       if (change.kind !== 'node') continue;
       if (this.tracked.delete(change.id)) {
-        this.labels.system.removeStatic(labelId(change.id));
+        this.binding.remove(labelId(change.id));
         dirty = true;
       }
     }
@@ -56,11 +61,21 @@ export class NodeLabels {
     for (const nodeId of [...this.tracked]) {
       if (!this.model.nodes.has(nodeId)) {
         this.tracked.delete(nodeId);
-        this.labels.system.removeStatic(labelId(nodeId));
+        this.binding.remove(labelId(nodeId));
         dirty = true;
       }
     }
     if (dirty) this.labels.requestRender();
+  }
+
+  updateStates(stateOf: (nodeId: string) => number): void {
+    if (this.disposed) return;
+    this.binding.updateStates(stateOf);
+  }
+
+  getHitRects(scale: number): LabelHitRect[] {
+    if (this.disposed) return [];
+    return this.binding.getHitRects(scale);
   }
 
   private syncNode(nodeId: string): boolean {
@@ -69,14 +84,13 @@ export class NodeLabels {
     const name = node?.name;
     if (!node || name === undefined || name === '') {
       if (this.tracked.delete(nodeId)) {
-        this.labels.system.removeStatic(labelId(nodeId));
+        this.binding.remove(labelId(nodeId));
         return true;
       }
       return false;
     }
     const pos = node.pos;
-    this.labels.system.addStatic({
-      id: labelId(nodeId),
+    this.binding.upsert(labelId(nodeId), nodeId, {
       text: name,
       anchor: { x: pos.x, y: pos.z },
       channel: NODE_LABEL_CHANNEL,
@@ -91,9 +105,7 @@ export class NodeLabels {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    for (const nodeId of this.tracked) {
-      this.labels.system.removeStatic(labelId(nodeId));
-    }
+    this.binding.clear();
     this.tracked.clear();
     this.labels.requestRender();
   }

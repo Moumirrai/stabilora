@@ -2,7 +2,6 @@ import type { Load } from '@stabilora/arcora';
 import { HIT_LAYERS, type HitEntry } from '../../spatial/HitIndex';
 import {
   polylineShape,
-  rectShape,
   envelopeFillShape,
   envelopeOutlineShape,
 } from '../../spatial/HitShapes';
@@ -12,7 +11,6 @@ import {
   DEFAULT_LOAD_GLYPH_STROKE,
 } from '../../viewport/rendering/primitives/loadStyle';
 import { LOAD_ENVELOPE_STYLE } from '../../viewport/rendering/primitives/envelopeStyle';
-import type { LoadLabelHitRect } from '../LoadLabels';
 import type { LoadDisplay, LoadDisplayGlyph } from './collectLoadDisplay';
 
 export interface LoadHitStyle {
@@ -54,7 +52,6 @@ function glyphEntry(
 export function collectLoadHitEntries(
   display: LoadDisplay,
   loads: ReadonlyMap<string, Load>,
-  labelRects: readonly LoadLabelHitRect[],
   scale: number,
   style: Partial<LoadHitStyle> = {}
 ): HitEntry[] {
@@ -65,18 +62,6 @@ export function collectLoadHitEntries(
   };
   const entries: HitEntry[] = [];
   const outlineHalfWidth = resolvedStyle.envelopeThickness / (2 * scale);
-
-  for (const rect of labelRects) {
-    const load = loads.get(rect.loadId);
-    if (!load) continue;
-    entries.push({
-      shape: rectShape(rect.bounds),
-      entity: load,
-      kind: 'load',
-      part: 'label',
-      layer: HIT_LAYERS.label,
-    });
-  }
 
   for (const glyph of display.glyphs) {
     const load = loads.get(glyph.loadId);

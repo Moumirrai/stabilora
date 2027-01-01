@@ -32,7 +32,7 @@ function indexFor(
   const index = new HitIndex();
   const loads = new Map(loadIds.map((id) => [id, load(id)]));
   index.setVisualEntries(
-    collectLoadHitEntries(displayValue, loads, [], scale, style)
+    collectLoadHitEntries(displayValue, loads, scale, style)
   );
   return index;
 }

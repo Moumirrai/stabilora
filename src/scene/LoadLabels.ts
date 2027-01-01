@@ -8,16 +8,11 @@ import {
   DEFAULT_LOAD_COLOR,
   DEFAULT_LOAD_GLYPH_SIZE,
 } from '../viewport/rendering/primitives/loadStyle';
-import type { Box2 } from '../spatial/geometry';
 import type { LoadLabelDatum } from './loads/collectLoadDisplay';
 import { units } from '../units/conversion.svelte';
+import { StaticLabelBinding, type LabelHitRect } from './StaticLabelBinding';
 
 export const LOAD_LABEL_CHANNEL = 3;
-
-export interface LoadLabelHitRect {
-  loadId: string;
-  bounds: Box2;
-}
 
 const SQRT1_2 = Math.SQRT1_2;
 const LABEL_MARGIN_PX = 10;
@@ -54,9 +49,7 @@ export class LoadLabels {
     DEFAULT_LOAD_COLOR[2],
     1,
   ];
-  #activeIds: string[] = [];
-  readonly #loadIdByLabel = new Map<string, string>();
-  #stateOf: (loadId: string) => number = () => 0;
+  readonly #binding: StaticLabelBinding;
   #disposed = false;
   #dirty = true;
   #lastScale = -1;
@@ -65,6 +58,7 @@ export class LoadLabels {
   constructor(labels: LabelLayer, viewport: ViewportEngine) {
     this.#labels = labels;
     this.#viewport = viewport;
+    this.#binding = new StaticLabelBinding(labels);
     this.#unsubscribe = viewport.onBeforeRender.subscribe(
       this.#handleBeforeRender
     );
@@ -75,7 +69,7 @@ export class LoadLabels {
     stateOf?: (loadId: string) => number
   ): void {
     if (this.#disposed) return;
-    if (stateOf) this.#stateOf = stateOf;
+    if (stateOf) this.#binding.setStateOf(stateOf);
     if (data.length === 0) {
       this.clear();
       return;
@@ -87,12 +81,7 @@ export class LoadLabels {
 
   updateStates(stateOf: (loadId: string) => number): void {
     if (this.#disposed) return;
-    this.#stateOf = stateOf;
-    const system = this.#labels.system;
-    for (const [labelId, loadId] of this.#loadIdByLabel) {
-      system.setStaticState(labelId, stateOf(loadId));
-    }
-    this.#labels.requestRender();
+    this.#binding.updateStates(stateOf);
   }
 
   clear(): void {
@@ -135,24 +124,21 @@ export class LoadLabels {
     }
     const marginWorld = LABEL_MARGIN_PX / scale;
     const system = this.#labels.system;
-    this.#clearStaticLabels();
+    this.#binding.clear();
     for (let i = 0; i < this.#data.length; i++) {
       const datum = this.#data[i];
       const id = `load-label-${i}`;
-      this.#loadIdByLabel.set(id, datum.loadId);
       if (datum.kind === 'force') {
         const bx = -Math.sin(datum.angle);
         const bz = Math.cos(datum.angle);
         const t = (REACTION_TIP * this.#sizePx) / scale + marginWorld;
         const horizontal = Math.abs(bx) >= Math.abs(bz);
-        system.addStatic({
-          id,
+        this.#binding.upsert(id, datum.loadId, {
           text: formatLoad(datum.value, datum.kind),
           anchor: { x: datum.x + bx * t, y: datum.z + bz * t },
           color: this.#color,
           rotation: 0,
           channel: LOAD_LABEL_CHANNEL,
-          state: this.#stateOf(datum.loadId),
           alignX: horizontal ? (bx >= 0 ? 'left' : 'right') : 'center',
           alignY: horizontal ? 'middle' : bz >= 0 ? 'top' : 'bottom',
         });
@@ -160,8 +146,7 @@ export class LoadLabels {
         const m = (MOMENT_OUTER * this.#sizePx) / scale + marginWorld;
         const east = datum.glyph === 'loadMomentCcw';
         const sx = east ? 1 : -1;
-        system.addStatic({
-          id,
+        this.#binding.upsert(id, datum.loadId, {
           text: formatLoad(datum.value, datum.kind),
           anchor: {
             x: datum.x + sx * m * SQRT1_2,
@@ -170,14 +155,12 @@ export class LoadLabels {
           color: this.#color,
           rotation: 0,
           channel: LOAD_LABEL_CHANNEL,
-          state: this.#stateOf(datum.loadId),
           alignX: east ? 'left' : 'right',
           alignY: 'middle',
         });
       } else {
         const horizontal = Math.abs(datum.outX) >= Math.abs(datum.outZ);
-        system.addStatic({
-          id,
+        this.#binding.upsert(id, datum.loadId, {
           text: formatLoad(datum.value, datum.kind),
           anchor: {
             x: datum.x + datum.outX * marginWorld,
@@ -186,12 +169,10 @@ export class LoadLabels {
           color: this.#color,
           rotation: 0,
           channel: LOAD_LABEL_CHANNEL,
-          state: this.#stateOf(datum.loadId),
           alignX: horizontal ? (datum.outX >= 0 ? 'left' : 'right') : 'center',
           alignY: horizontal ? 'middle' : datum.outZ >= 0 ? 'top' : 'bottom',
         });
       }
-      this.#activeIds.push(id);
     }
     system.prepareRender();
     this.#dirty = false;
@@ -199,32 +180,15 @@ export class LoadLabels {
     this.#lastUnitsKey = unitsKey;
   }
 
-  getHitRects(): LoadLabelHitRect[] {
+  getHitRects(): LabelHitRect[] {
     if (this.#disposed) return [];
     this.#push();
     const scale = this.#viewport.camera.getState().scale || 1;
-    const bounds = this.#labels.system.staticLabelBounds(scale, (id) =>
-      this.#loadIdByLabel.has(id)
-    );
-    const rects: LoadLabelHitRect[] = [];
-    for (const item of bounds) {
-      const loadId = this.#loadIdByLabel.get(item.id);
-      if (loadId) rects.push({ loadId, bounds: item.bounds });
-    }
-    return rects;
-  }
-
-  #clearStaticLabels(): void {
-    if (this.#activeIds.length === 0) return;
-    const system = this.#labels.system;
-    for (const id of this.#activeIds) system.removeStatic(id);
-    this.#activeIds = [];
-    this.#loadIdByLabel.clear();
+    return this.#binding.getHitRects(scale);
   }
 
   #flushEmpty(): void {
-    if (this.#activeIds.length === 0) return;
-    this.#clearStaticLabels();
+    if (!this.#binding.clear()) return;
     this.#labels.system.prepareRender();
   }
 }
