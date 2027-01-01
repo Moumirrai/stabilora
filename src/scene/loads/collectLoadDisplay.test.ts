@@ -55,7 +55,7 @@ describe('collectLoadDisplay', () => {
       loads: [],
     });
     expect(collectLoadDisplay(model, null)).toEqual({
-      strips: [],
+      envelopes: [],
       glyphs: [],
       labels: [],
       widthScale: 1,
@@ -97,8 +97,8 @@ describe('collectLoadDisplay', () => {
     });
 
     const result = collectLoadDisplay(model, 'LC1', { widthScale: 1 });
-    expect(result.strips).toHaveLength(1);
-    expect(result.strips[0]).toMatchObject({
+    expect(result.envelopes).toHaveLength(1);
+    expect(result.envelopes[0]).toMatchObject({
       start: [0, 0],
       end: [10, 0],
       widthStart: 2,
@@ -127,8 +127,8 @@ describe('collectLoadDisplay', () => {
       'LC1',
       { widthScale: 1 }
     );
-    expect(positive.strips).toHaveLength(1);
-    expect(positive.strips[0]).toMatchObject({
+    expect(positive.envelopes).toHaveLength(1);
+    expect(positive.envelopes[0]).toMatchObject({
       widthStart: 3,
       widthEnd: 3,
       pattern: 'axialArrowsForward',
@@ -152,8 +152,8 @@ describe('collectLoadDisplay', () => {
       'LC1',
       { widthScale: 1 }
     );
-    expect(negative.strips).toHaveLength(1);
-    expect(negative.strips[0]).toMatchObject({
+    expect(negative.envelopes).toHaveLength(1);
+    expect(negative.envelopes[0]).toMatchObject({
       widthStart: 3,
       widthEnd: 3,
       pattern: 'axialArrowsBackward',
@@ -179,9 +179,9 @@ describe('collectLoadDisplay', () => {
     });
 
     const result = collectLoadDisplay(model, 'LC1', { widthScale: 1 });
-    expect(result.strips).toHaveLength(2);
+    expect(result.envelopes).toHaveLength(2);
 
-    const [backward, forward] = result.strips;
+    const [backward, forward] = result.envelopes;
     expect(backward.pattern).toBe('axialArrowsBackward');
     expect(backward.widthStart).toBeCloseTo(2);
     expect(backward.widthEnd).toBe(0);
@@ -193,11 +193,11 @@ describe('collectLoadDisplay', () => {
     expect(forward.start[0]).toBeCloseTo(10 / 3);
     expect(forward.sStart).toBeCloseTo(10 / 3);
 
-    for (const strip of result.strips) {
-      expect(strip.widthStart).toBeGreaterThanOrEqual(0);
-      expect(strip.widthEnd).toBeGreaterThanOrEqual(0);
-      expect(strip.patternStart).toBe(0);
-      expect(strip.patternEnd).toBe(10);
+    for (const envelope of result.envelopes) {
+      expect(envelope.widthStart).toBeGreaterThanOrEqual(0);
+      expect(envelope.widthEnd).toBeGreaterThanOrEqual(0);
+      expect(envelope.patternStart).toBe(0);
+      expect(envelope.patternEnd).toBe(10);
     }
   });
 
@@ -220,13 +220,13 @@ describe('collectLoadDisplay', () => {
     });
 
     const result = collectLoadDisplay(model, 'LC1', { widthScale: 1 });
-    expect(result.strips).toHaveLength(2);
-    expect(result.strips[0]).toMatchObject({
+    expect(result.envelopes).toHaveLength(2);
+    expect(result.envelopes[0]).toMatchObject({
       widthStart: -2,
       widthEnd: 0,
       pattern: 'arrows',
     });
-    expect(result.strips[1]).toMatchObject({
+    expect(result.envelopes[1]).toMatchObject({
       widthStart: 0,
       widthEnd: 2,
       pattern: 'arrows',
@@ -252,7 +252,7 @@ describe('collectLoadDisplay', () => {
     });
 
     const result = collectLoadDisplay(model, 'LC1', { widthScale: 1 });
-    expect(result.strips).toHaveLength(0);
+    expect(result.envelopes).toHaveLength(0);
     expect(result.glyphs).toHaveLength(1);
     const glyph = result.glyphs[0];
     expect(glyph.x).toBeCloseTo(0);
@@ -337,8 +337,8 @@ describe('collectLoadDisplay', () => {
 
     const result = collectLoadDisplay(model, 'LC1', { targetHeight: 2 });
     expect(result.widthScale).toBeCloseTo(0.5);
-    expect(result.strips[0].widthStart).toBeCloseTo(2);
-    expect(result.strips[0].widthEnd).toBeCloseTo(2);
+    expect(result.envelopes[0].widthStart).toBeCloseTo(2);
+    expect(result.envelopes[0].widthEnd).toBeCloseTo(2);
   });
 
   it('keeps envelope height independent of loaded element length', () => {
@@ -374,8 +374,10 @@ describe('collectLoadDisplay', () => {
     const short = collectLoadDisplay(shortModel, 'LC1');
     const long = collectLoadDisplay(longModel, 'LC1');
     expect(short.widthScale).toBeCloseTo(long.widthScale);
-    expect(short.strips[0].widthStart).toBeCloseTo(long.strips[0].widthStart);
-    expect(short.strips[0].widthEnd).toBeCloseTo(long.strips[0].widthEnd);
+    expect(short.envelopes[0].widthStart).toBeCloseTo(
+      long.envelopes[0].widthStart
+    );
+    expect(short.envelopes[0].widthEnd).toBeCloseTo(long.envelopes[0].widthEnd);
   });
 
   it('stacks overlapping qx and qz envelopes on the same element', () => {
@@ -395,8 +397,8 @@ describe('collectLoadDisplay', () => {
     });
 
     const result = collectLoadDisplay(model, 'LC1', { widthScale: 1 });
-    expect(result.strips).toHaveLength(2);
-    expect(result.strips.map((strip) => strip.pattern)).toEqual([
+    expect(result.envelopes).toHaveLength(2);
+    expect(result.envelopes.map((envelope) => envelope.pattern)).toEqual([
       'axialArrowsForward',
       'arrows',
     ]);

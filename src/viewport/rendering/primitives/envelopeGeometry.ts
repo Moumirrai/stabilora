@@ -7,7 +7,7 @@ export type EnvelopePattern =
 export type EnvelopePoint = readonly [number, number];
 export type EnvelopeColor = readonly [number, number, number];
 
-export interface EnvelopeStrip {
+export interface Envelope {
   start: EnvelopePoint;
   end: EnvelopePoint;
   widthStart: number;
@@ -57,7 +57,7 @@ export interface EnvelopeFunctionOptions extends EnvelopeAppearance {
 
 export function buildEnvelopeFromSamples(
   options: SampledEnvelopeOptions
-): EnvelopeStrip[] {
+): Envelope[] {
   const { start, end, samples, color, alpha, pattern } = options;
   if (samples.length < 2) return [];
 
@@ -81,7 +81,7 @@ export function buildEnvelopeFromSamples(
         addSegment(tc, 0, t1, w1);
         return;
       }
-      // The crossing is effectively at an endpoint; snap it so the strip
+      // The crossing is effectively at an endpoint; snap it so the envelope
       // keeps a consistent sign, as the vertex shader assumes.
       if (tc <= t0 + 1e-9) w0 = 0;
       else w1 = 0;
@@ -118,7 +118,7 @@ export function buildEnvelopeFromSamples(
 
 export function buildLinearEnvelope(
   options: LinearEnvelopeOptions
-): EnvelopeStrip[] {
+): Envelope[] {
   return buildEnvelopeFromSamples({
     ...options,
     samples: [
@@ -130,7 +130,7 @@ export function buildLinearEnvelope(
 
 export function buildSampledEnvelope(
   options: EnvelopeFunctionOptions
-): EnvelopeStrip[] {
+): Envelope[] {
   const segments = Math.max(1, Math.floor(options.segments ?? 32));
   const ts = new Set<number>([0, 1]);
   for (let i = 0; i <= segments; i++) ts.add(i / segments);
@@ -151,11 +151,11 @@ export interface EnvelopeOutlineSegment {
 }
 
 export function envelopeOutlineSegments(
-  strip: EnvelopeStrip,
+  envelope: Envelope,
   widthScale = 1
 ): EnvelopeOutlineSegment[] {
-  const [sx, sz] = strip.start;
-  const [ex, ez] = strip.end;
+  const [sx, sz] = envelope.start;
+  const [ex, ez] = envelope.end;
   const dx = ex - sx;
   const dz = ez - sz;
   const len = Math.hypot(dx, dz);
@@ -163,8 +163,8 @@ export function envelopeOutlineSegments(
 
   const nx = -dz / len;
   const nz = dx / len;
-  const w0 = strip.widthStart * widthScale;
-  const w1 = strip.widthEnd * widthScale;
+  const w0 = envelope.widthStart * widthScale;
+  const w1 = envelope.widthEnd * widthScale;
   const e0x = sx + nx * w0;
   const e0z = sz + nz * w0;
   const e1x = ex + nx * w1;
@@ -176,35 +176,35 @@ export function envelopeOutlineSegments(
   if (Math.abs(w0) > 1e-9 || Math.abs(w1) > 1e-9) {
     segments.push({ start: [e0x, e0z], end: [e1x, e1z] });
   }
-  if (strip.capStart !== false && Math.abs(w0) > 1e-9) {
+  if (envelope.capStart !== false && Math.abs(w0) > 1e-9) {
     segments.push({ start: [e0x, e0z], end: [sx, sz] });
   }
-  if (strip.capEnd !== false && Math.abs(w1) > 1e-9) {
+  if (envelope.capEnd !== false && Math.abs(w1) > 1e-9) {
     segments.push({ start: [e1x, e1z], end: [ex, ez] });
   }
   return segments;
 }
 
-export interface EnvelopeStripBounds {
+export interface EnvelopeBounds {
   minX: number;
   minZ: number;
   maxX: number;
   maxZ: number;
 }
 
-export function envelopeStripBounds(
-  strip: EnvelopeStrip,
+export function envelopeBounds(
+  envelope: Envelope,
   widthScale = 1
-): EnvelopeStripBounds {
-  const [sx, sz] = strip.start;
-  const [ex, ez] = strip.end;
+): EnvelopeBounds {
+  const [sx, sz] = envelope.start;
+  const [ex, ez] = envelope.end;
   const dx = ex - sx;
   const dz = ez - sz;
   const len = Math.hypot(dx, dz);
   const nx = len > 1e-9 ? -dz / len : 0;
   const nz = len > 1e-9 ? dx / len : 1;
-  const w0 = strip.widthStart * widthScale;
-  const w1 = strip.widthEnd * widthScale;
+  const w0 = envelope.widthStart * widthScale;
+  const w1 = envelope.widthEnd * widthScale;
   const x0 = sx + nx * w0;
   const z0 = sz + nz * w0;
   const x1 = ex + nx * w1;
@@ -217,13 +217,13 @@ export function envelopeStripBounds(
   };
 }
 
-export function pointInEnvelopeStrip(
+export function pointInEnvelope(
   px: number,
   pz: number,
-  strip: EnvelopeStrip
+  envelope: Envelope
 ): boolean {
-  const [sx, sz] = strip.start;
-  const [ex, ez] = strip.end;
+  const [sx, sz] = envelope.start;
+  const [ex, ez] = envelope.end;
   const dx = ex - sx;
   const dz = ez - sz;
   const lenSq = dx * dx + dz * dz;
@@ -234,7 +234,8 @@ export function pointInEnvelopeStrip(
   const nx = -dz / len;
   const nz = dx / len;
   const lateral = (px - sx) * nx + (pz - sz) * nz;
-  const width = strip.widthStart + (strip.widthEnd - strip.widthStart) * t;
+  const width =
+    envelope.widthStart + (envelope.widthEnd - envelope.widthStart) * t;
   return (
     lateral >= Math.min(0, width) - 1e-9 && lateral <= Math.max(0, width) + 1e-9
   );

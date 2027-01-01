@@ -14,13 +14,6 @@ uniform float uBeamDashLength;
 uniform float uBeamGapLength;
 uniform float uBeamOffset;
 
-uniform vec3 uSelectColor;
-uniform float uGhostAlpha;
-uniform vec3 uGlowColor;
-
-#define GLOW_RADIUS 2.0
-#define GLOW_INTENSITY 0.35
-
 float smin(float a, float b, float k) {
     float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
     return mix(b, a, h) - k * h * (1.0 - h);
@@ -68,26 +61,24 @@ void main() {
     float halfThick = uBeamThickness / 2.0;
 
     float combinedDist = smin(screenDistMain, finalDistOffset, aa * 2.0);
-    float beamAlpha = 1.0 - smoothstep(halfThick - aa, halfThick, combinedDist);
+    float mainAlpha = 1.0 - smoothstep(
+      halfThick - aa,
+      halfThick,
+      screenDistMain
+    );
+    float fibreAlpha =
+      0.5 * (1.0 - smoothstep(halfThick - aa, halfThick, finalDistOffset));
+    float beamAlpha = mainAlpha + fibreAlpha * (1.0 - mainAlpha);
 
-    float state = vState;
-    bool selected = mod(state, 2.0) >= 1.0;
-    bool hovered = mod(floor(state / 2.0), 2.0) >= 1.0;
-    bool ghost = state >= 4.0;
+    float glowAlpha = stateGlow(combinedDist - halfThick, vState);
+    vec3 beamColor = applyStateColor(vec3(1.0), vState);
+    vec4 outColor = composeStateOutput(
+        beamColor,
+        beamAlpha,
+        glowAlpha,
+        vState
+    );
+    if (outColor.a <= 0.0) discard;
 
-    vec3 beamColor = vec3(1.0, 1.0, 1.0);
-    if (selected) beamColor = uSelectColor;
-    if (hovered) beamColor = mix(beamColor, uGlowColor, 0.35);
-
-    float minEdgeDist = max(combinedDist - halfThick, 0.0);
-    float glowAlpha = hovered ? GLOW_INTENSITY * exp(-minEdgeDist / GLOW_RADIUS) : 0.0;
-
-    float outAlpha = beamAlpha + glowAlpha * (1.0 - beamAlpha);
-    vec3 outColor = beamColor * beamAlpha + uGlowColor * glowAlpha * (1.0 - beamAlpha);
-
-    if (outAlpha <= 0.0) discard;
-
-    if (ghost) outColor *= uGhostAlpha;
-
-    fragColor = vec4(outColor, outAlpha);
+    fragColor = outColor;
 }

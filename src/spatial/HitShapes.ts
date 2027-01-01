@@ -7,9 +7,9 @@ import {
 } from './geometry';
 import {
   envelopeOutlineSegments,
-  envelopeStripBounds,
-  pointInEnvelopeStrip,
-  type EnvelopeStrip,
+  envelopeBounds,
+  pointInEnvelope,
+  type Envelope,
 } from '../viewport/rendering/primitives/envelopeGeometry';
 
 export interface HitShape {
@@ -154,9 +154,9 @@ export function rectShape(rect: Box2): HitShape {
   };
 }
 
-/** Filled area of an envelope strip, excluding its outline stroke. */
-export function stripInfillShape(strip: EnvelopeStrip): HitShape {
-  const b = envelopeStripBounds(strip);
+/** Filled area of an envelope envelope, excluding its outline stroke. */
+export function envelopeFillShape(envelope: Envelope): HitShape {
+  const b = envelopeBounds(envelope);
   const bounds: Box2 = {
     minX: b.minX,
     maxX: b.maxX,
@@ -166,9 +166,9 @@ export function stripInfillShape(strip: EnvelopeStrip): HitShape {
   return {
     bounds,
     distance: (point) =>
-      pointInEnvelopeStrip(point.x, point.z, strip) ? 0 : Infinity,
+      pointInEnvelope(point.x, point.z, envelope) ? 0 : Infinity,
     intersectsBox: (box) => {
-      for (const segment of envelopeOutlineSegments(strip)) {
+      for (const segment of envelopeOutlineSegments(envelope)) {
         if (
           segmentIntersectsBox(
             { x: segment.start[0], z: segment.start[1] },
@@ -185,18 +185,18 @@ export function stripInfillShape(strip: EnvelopeStrip): HitShape {
         [box.maxX, box.maxZ],
         [box.minX, box.maxZ],
       ];
-      return corners.some(([x, z]) => pointInEnvelopeStrip(x, z, strip));
+      return corners.some(([x, z]) => pointInEnvelope(x, z, envelope));
     },
     containedBy: (box) => boxContains(box, bounds),
   };
 }
 
-export function stripOutlineShape(
-  strip: EnvelopeStrip,
+export function envelopeOutlineShape(
+  envelope: Envelope,
   halfWidth = 0
 ): HitShape {
   return polylineShape(
-    envelopeOutlineSegments(strip).map((segment) => ({
+    envelopeOutlineSegments(envelope).map((segment) => ({
       start: { x: segment.start[0], z: segment.start[1] },
       end: { x: segment.end[0], z: segment.end[1] },
     })),

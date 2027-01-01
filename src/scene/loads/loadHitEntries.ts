@@ -3,8 +3,8 @@ import { HIT_LAYERS, type HitEntry } from '../../spatial/HitIndex';
 import {
   polylineShape,
   rectShape,
-  stripInfillShape,
-  stripOutlineShape,
+  envelopeFillShape,
+  envelopeOutlineShape,
 } from '../../spatial/HitShapes';
 import { LOAD_GLYPH_DEFS } from '../../viewport/rendering/glyphs/loadGlyphs';
 import {
@@ -48,7 +48,6 @@ function glyphEntry(
     kind: 'load',
     part: 'glyph',
     layer: HIT_LAYERS.glyph,
-    selectOnIntersect: true,
   };
 }
 
@@ -62,8 +61,7 @@ export function collectLoadHitEntries(
   const resolvedStyle: LoadHitStyle = {
     glyphSizePx: style.glyphSizePx ?? DEFAULT_LOAD_GLYPH_SIZE,
     glyphStrokePx: style.glyphStrokePx ?? DEFAULT_LOAD_GLYPH_STROKE,
-    envelopeThickness:
-      style.envelopeThickness ?? LOAD_ENVELOPE_STYLE.thickness,
+    envelopeThickness: style.envelopeThickness ?? LOAD_ENVELOPE_STYLE.thickness,
   };
   const entries: HitEntry[] = [];
   const outlineHalfWidth = resolvedStyle.envelopeThickness / (2 * scale);
@@ -86,24 +84,22 @@ export function collectLoadHitEntries(
     entries.push(glyphEntry(glyph, load, scale, resolvedStyle));
   }
 
-  for (const strip of display.strips) {
-    const load = loads.get(strip.loadId);
+  for (const envelope of display.envelopes) {
+    const load = loads.get(envelope.loadId);
     if (!load) continue;
     entries.push({
-      shape: stripOutlineShape(strip, outlineHalfWidth),
+      shape: envelopeOutlineShape(envelope, outlineHalfWidth),
       entity: load,
       kind: 'load',
       part: 'outline',
       layer: HIT_LAYERS.outline,
-      selectOnIntersect: true,
     });
     entries.push({
-      shape: stripInfillShape(strip),
+      shape: envelopeFillShape(envelope),
       entity: load,
       kind: 'load',
       part: 'infill',
       layer: HIT_LAYERS.infill,
-      selectOnIntersect: true,
     });
   }
 

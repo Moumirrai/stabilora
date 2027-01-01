@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SelState } from './SelState';
+import { SelState } from '../viewport/rendering/selection/SelState';
 import { SelectionController, type Selectable } from './SelectionController';
 
 const a: Selectable = { id: 'a' };
@@ -63,7 +63,7 @@ describe('SelectionController preview', () => {
 
     selection.setPreview([b], [a]);
     expect(selection.getState('a')).toBe(SelState.Selected | SelState.Ghost);
-    expect(selection.getState('b')).toBe(SelState.Hovered);
+    expect(selection.getState('b')).toBe(SelState.Highlighted);
     selection.setPreview([b], [a]);
     expect(notifications).toBe(1);
 

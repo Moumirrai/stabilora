@@ -4,6 +4,7 @@ precision highp sampler2D;
 
 in vec2 vLocal;       // glyph-space position, screen pixels
 flat in vec2 vRange;  // first segment texel, segment count
+in float vState;
 
 out vec4 fragColor;
 
@@ -45,9 +46,14 @@ void main() {
         d = min(d, sdSegment(vLocal, seg.xy * uGlyphSize, seg.zw * uGlyphSize));
     }
 
-    float ink = stroke(d, uGlyphStroke * 0.5);
-    if (ink <= 0.0) discard;
+    float halfStroke = uGlyphStroke * 0.5;
+    float ink = stroke(d, halfStroke);
+
+    float glow = stateGlow(d - halfStroke, vState);
+    vec3 color = applyStateColor(uGlyphColor, vState);
+    vec4 outColor = composeStateOutput(color, ink, glow, vState);
+    if (outColor.a <= 0.001) discard;
 
     // Premultiplied alpha, as Pixi's blend mode expects.
-    fragColor = vec4(uGlyphColor * ink, ink);
+    fragColor = outColor;
 }

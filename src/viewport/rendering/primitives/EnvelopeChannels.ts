@@ -3,7 +3,7 @@ import type { CameraUniforms } from './CameraUniforms';
 import {
   EnvelopeMesh,
   type EnvelopeColor,
-  type EnvelopeStrip,
+  type Envelope,
   type EnvelopeStyle,
 } from './EnvelopeMesh';
 
@@ -18,7 +18,8 @@ export interface EnvelopeChannelOptions {
 export class EnvelopeChannel {
   readonly mesh: EnvelopeMesh;
   color: EnvelopeColor;
-  private strips: readonly EnvelopeStrip[] = [];
+  private envelopes: readonly Envelope[] = [];
+  private states: readonly number[] = [];
 
   constructor(cameraUniforms: CameraUniforms, options: EnvelopeChannelOptions) {
     this.mesh = new EnvelopeMesh(cameraUniforms, options.style);
@@ -26,9 +27,18 @@ export class EnvelopeChannel {
     if (options.visible !== undefined) this.mesh.visible = options.visible;
   }
 
-  setStrips(strips: readonly EnvelopeStrip[]): void {
-    this.strips = strips;
+  setEnvelopes<I extends Envelope = Envelope>(
+    envelopes: readonly I[],
+    getState?: (envelope: I) => number
+  ): void {
+    this.envelopes = envelopes;
+    this.states = getState ? envelopes.map(getState) : envelopes.map(() => 0);
     this.refresh();
+  }
+
+  updateStates(states: readonly number[]): void {
+    this.states = states;
+    this.mesh.updateStates(states);
   }
 
   setStyle(style: Partial<EnvelopeStyle>): void {
@@ -45,11 +55,10 @@ export class EnvelopeChannel {
   }
 
   private refresh(): void {
-    this.mesh.update(
-      this.strips.map((strip) =>
-        strip.color ? strip : { ...strip, color: this.color }
-      )
+    const envelopes = this.envelopes.map((envelope) =>
+      envelope.color ? envelope : { ...envelope, color: this.color }
     );
+    this.mesh.update(envelopes, this.states);
   }
 }
 
@@ -82,8 +91,16 @@ export class EnvelopeChannels extends Container {
     return this.channels.has(id);
   }
 
-  setStrips(id: string, strips: readonly EnvelopeStrip[]): void {
-    this.ensureChannel(id).setStrips(strips);
+  setEnvelopes<I extends Envelope = Envelope>(
+    id: string,
+    envelopes: readonly I[],
+    getState?: (envelope: I) => number
+  ): void {
+    this.ensureChannel(id).setEnvelopes(envelopes, getState);
+  }
+
+  updateStates(id: string, states: readonly number[]): void {
+    this.channels.get(id)?.updateStates(states);
   }
 
   setStyle(id: string, style: Partial<EnvelopeStyle>): void {

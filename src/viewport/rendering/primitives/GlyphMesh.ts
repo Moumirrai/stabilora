@@ -11,8 +11,13 @@ import { buildGlyphAtlas } from '../glyphs/atlas';
 import type { GlyphInstance } from '../glyphs/instance';
 import type { Segment } from '../glyphs/path';
 import glyphVertexShader from './shaders/glyph.vert.glsl?raw';
-import glyphFragmentShader from './shaders/glyph.frag.glsl?raw';
+import glyphFragmentSource from './shaders/glyph.frag.glsl?raw';
+import {
+  injectSelectionFragment,
+  SELECTION_UNIFORMS,
+} from '../selection/selection';
 
+const glyphFragmentShader = injectSelectionFragment(glyphFragmentSource);
 const FLOATS_PER_INSTANCE = 4; // x, z, angle, glyphIndex
 
 export interface GlyphMeshOptions<G extends string> {
@@ -25,11 +30,13 @@ export interface GlyphMeshOptions<G extends string> {
 
 export class GlyphMesh<G extends string> extends Mesh<Geometry, Shader> {
   private instanceData: Float32Array;
+  private stateData: Float32Array;
   private glyphUniforms: UniformGroup;
   private readonly entries: Record<G, number>;
 
   constructor(cameraUniforms: CameraUniforms, options: GlyphMeshOptions<G>) {
     const instanceData = new Float32Array(0);
+    const stateData = new Float32Array(0);
 
     const geometry = new Geometry();
     geometry.addAttribute('aExtrude', [-1, -1, -1, 1, 1, -1, 1, 1]);
@@ -38,6 +45,11 @@ export class GlyphMesh<G extends string> extends Mesh<Geometry, Shader> {
       buffer: instanceData,
       instance: true,
       size: FLOATS_PER_INSTANCE,
+    });
+    geometry.addAttribute('aState', {
+      buffer: stateData,
+      instance: true,
+      size: 1,
     });
     geometry.instanceCount = 0;
 
@@ -68,6 +80,7 @@ export class GlyphMesh<G extends string> extends Mesh<Geometry, Shader> {
       resources: {
         cameraUniforms,
         glyphUniforms,
+        selectionUniforms: SELECTION_UNIFORMS,
         uGlyphAtlas: atlasSource,
       },
     });
@@ -75,6 +88,7 @@ export class GlyphMesh<G extends string> extends Mesh<Geometry, Shader> {
     super({ geometry, shader });
 
     this.instanceData = instanceData;
+    this.stateData = stateData;
     this.glyphUniforms = glyphUniforms;
     this.entries = atlas.entries;
     if (options.label !== undefined) this.label = options.label;
@@ -85,7 +99,10 @@ export class GlyphMesh<G extends string> extends Mesh<Geometry, Shader> {
     this.glyphUniforms.uniforms.uGlyphSize = size;
   }
 
-  update(instances: readonly GlyphInstance<G>[]): void {
+  update<I extends GlyphInstance<G> = GlyphInstance<G>>(
+    instances: readonly I[],
+    getState: (instance: I) => number = () => 0
+  ): void {
     const count = instances.length;
     this.prepare(count);
 
@@ -96,14 +113,27 @@ export class GlyphMesh<G extends string> extends Mesh<Geometry, Shader> {
       this.instanceData[o + 1] = z;
       this.instanceData[o + 2] = angle;
       this.instanceData[o + 3] = this.entries[glyph];
+      this.stateData[i] = getState(instances[i]);
     }
 
     this.geometry.instanceCount = count;
     this.geometry.getBuffer('aInstance').update();
+    this.geometry.getBuffer('aState').update();
+  }
+
+  updateStates(states: readonly number[]): void {
+    const count = Math.min(states.length, this.stateData.length);
+    if (count === 0) return;
+    for (let i = 0; i < count; i++) this.stateData[i] = states[i];
+    this.geometry.getBuffer('aState').update();
   }
 
   private prepare(count: number): void {
     const needed = count * FLOATS_PER_INSTANCE;
+    if (this.stateData.length < count) {
+      this.stateData = new Float32Array(count);
+      this.geometry.getBuffer('aState').data = this.stateData;
+    }
     if (this.instanceData.length === needed) return;
     if (this.instanceData.length > needed) {
       if (needed === 0 || this.instanceData.length <= Math.max(64, needed * 4))

@@ -1,7 +1,13 @@
 import { Mesh, Geometry, Shader, GlProgram, UniformGroup } from 'pixi.js';
 import nodeVertexShader from './shaders/node.vert.glsl?raw';
-import nodeFragmentShader from './shaders/node.frag.glsl?raw';
+import nodeFragmentSource from './shaders/node.frag.glsl?raw';
 import type { ViewportUniforms } from './ViewportUniforms';
+import {
+  injectSelectionFragment,
+  SELECTION_UNIFORMS,
+} from '../selection/selection';
+
+const nodeFragmentShader = injectSelectionFragment(nodeFragmentSource);
 
 export class NodeMesh extends Mesh<Geometry, Shader> {
   private positionData: Float32Array;
@@ -20,10 +26,7 @@ export class NodeMesh extends Mesh<Geometry, Shader> {
     const nodeUniforms = new UniformGroup({
       uPointSize: { value: 20.0, type: 'f32' },
       uNodeColor: { value: [1.0, 1.0, 1.0], type: 'vec3<f32>' },
-      uSelectColor: { value: [1.0, 0.8, 0.0], type: 'vec3<f32>' },
-      uGhostAlpha: { value: 0.35, type: 'f32' },
     });
-
     const glProgram = GlProgram.from({
       vertex: nodeVertexShader,
       fragment: nodeFragmentShader,
@@ -31,7 +34,11 @@ export class NodeMesh extends Mesh<Geometry, Shader> {
 
     const shader = new Shader({
       glProgram,
-      resources: { nodeUniforms, viewportUniforms },
+      resources: {
+        nodeUniforms,
+        selectionUniforms: SELECTION_UNIFORMS,
+        viewportUniforms,
+      },
     });
 
     super({ geometry: geometry as any, shader: shader as any });
@@ -66,12 +73,15 @@ export class NodeMesh extends Mesh<Geometry, Shader> {
     this.visible = true;
   }
 
-  setNodeColor(color: [number, number, number]): void {
-    this.nodeUniforms.uniforms.uNodeColor = color;
+  updateStates(states: readonly number[]): void {
+    const count = Math.min(states.length, this.stateData.length);
+    if (count === 0) return;
+    for (let i = 0; i < count; i++) this.stateData[i] = states[i];
+    this.geometry.getBuffer('aState').update();
   }
 
-  setSelectColor(color: [number, number, number]): void {
-    this.nodeUniforms.uniforms.uSelectColor = color;
+  setNodeColor(color: [number, number, number]): void {
+    this.nodeUniforms.uniforms.uNodeColor = color;
   }
 
   setPointSize(size: number): void {

@@ -4,6 +4,7 @@ precision highp float;
 in vec2 vUv;
 in vec4 vColor;
 flat in float vFontSizePx;
+flat in float vState;
 
 uniform sampler2D uAtlas;
 uniform float uPxRange;          // atlas distanceRange, atlas px
@@ -24,5 +25,7 @@ void main() {
     float alpha = clamp(screenPxDistance + 0.5, 0.0, 1.0);
     float a = vColor.a * alpha;
     if (a <= 0.0) discard;
-    fragColor = vec4(vColor.rgb * a, a);
+
+    vec3 color = applyStateColor(vColor.rgb, vState);
+    fragColor = composeStateOutput(color, a, 0.0, vState);
 }

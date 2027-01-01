@@ -7,14 +7,19 @@
 import { GlProgram, Shader, UniformGroup, type Texture } from 'pixi.js';
 import type { CameraUniforms } from '../primitives/CameraUniforms';
 import type { ViewportUniforms } from '../primitives/ViewportUniforms';
+import {
+  injectSelectionFragment,
+  SELECTION_UNIFORMS,
+} from '../selection/selection';
 import type { MsdfFont } from './msdfAtlas';
 import labelVertexShader from './shaders/label.vert.glsl?raw';
-import labelFragmentShader from './shaders/label.frag.glsl?raw';
+import labelFragmentSource from './shaders/label.frag.glsl?raw';
 import { MAX_LABEL_CHANNELS } from './textLayout';
 
 export const LABEL_VERTEX_SOURCE = labelVertexShader;
 
-export const LABEL_FRAGMENT_SOURCE = labelFragmentShader;
+export const LABEL_FRAGMENT_SOURCE =
+  injectSelectionFragment(labelFragmentSource);
 
 export function createLabelProgram(): GlProgram {
   // Single source of truth for channel packing lives in textLayout.ts.
@@ -65,6 +70,7 @@ export function createLabelShader(
     glProgram: program,
     resources: {
       labelShared: shared,
+      selectionUniforms: SELECTION_UNIFORMS,
       cameraUniforms,
       viewportUniforms,
       uAtlas: atlasTexture.source,

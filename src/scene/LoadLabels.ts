@@ -56,6 +56,7 @@ export class LoadLabels {
   ];
   #activeIds: string[] = [];
   readonly #loadIdByLabel = new Map<string, string>();
+  #stateOf: (loadId: string) => number = () => 0;
   #disposed = false;
   #dirty = true;
   #lastScale = -1;
@@ -69,14 +70,28 @@ export class LoadLabels {
     );
   }
 
-  update(data: readonly LoadLabelDatum[]): void {
+  update(
+    data: readonly LoadLabelDatum[],
+    stateOf?: (loadId: string) => number
+  ): void {
     if (this.#disposed) return;
+    if (stateOf) this.#stateOf = stateOf;
     if (data.length === 0) {
       this.clear();
       return;
     }
     this.#data = data;
     this.#dirty = true;
+    this.#labels.requestRender();
+  }
+
+  updateStates(stateOf: (loadId: string) => number): void {
+    if (this.#disposed) return;
+    this.#stateOf = stateOf;
+    const system = this.#labels.system;
+    for (const [labelId, loadId] of this.#loadIdByLabel) {
+      system.setStaticState(labelId, stateOf(loadId));
+    }
     this.#labels.requestRender();
   }
 
@@ -137,6 +152,7 @@ export class LoadLabels {
           color: this.#color,
           rotation: 0,
           channel: LOAD_LABEL_CHANNEL,
+          state: this.#stateOf(datum.loadId),
           alignX: horizontal ? (bx >= 0 ? 'left' : 'right') : 'center',
           alignY: horizontal ? 'middle' : bz >= 0 ? 'top' : 'bottom',
         });
@@ -154,6 +170,7 @@ export class LoadLabels {
           color: this.#color,
           rotation: 0,
           channel: LOAD_LABEL_CHANNEL,
+          state: this.#stateOf(datum.loadId),
           alignX: east ? 'left' : 'right',
           alignY: 'middle',
         });
@@ -169,6 +186,7 @@ export class LoadLabels {
           color: this.#color,
           rotation: 0,
           channel: LOAD_LABEL_CHANNEL,
+          state: this.#stateOf(datum.loadId),
           alignX: horizontal ? (datum.outX >= 0 ? 'left' : 'right') : 'center',
           alignY: horizontal ? 'middle' : datum.outZ >= 0 ? 'top' : 'bottom',
         });

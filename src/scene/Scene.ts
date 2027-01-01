@@ -125,7 +125,7 @@ export class Scene {
   private readonly loadEnvelopes: EnvelopeChannels;
   private readonly loadGlyphs: GlyphMesh<LoadGlyphName>;
   private loadDisplay: LoadDisplay = {
-    strips: [],
+    envelopes: [],
     glyphs: [],
     labels: [],
     widthScale: 1,
@@ -276,7 +276,32 @@ export class Scene {
 
   // Supports are not selection-aware. If that changes, this path must rebuild them.
   renderSelection(): void {
-    this.renderSceneGeometry();
+    const model = this.model;
+    this.nodeMesh.updateStates(
+      [...model.nodes.values()].map((node) => this.selection.getState(node.id))
+    );
+
+    const elementStates: number[] = [];
+    for (const element of model.elements.values()) {
+      const nodeA = model.nodes.get(element.nodeIDs[0]);
+      const nodeB = model.nodes.get(element.nodeIDs[1]);
+      if (!nodeA || !nodeB) continue;
+      elementStates.push(this.selection.getState(element.id));
+    }
+    this.beamGroup.updateStates(elementStates);
+
+    this.loadEnvelopes.updateStates(
+      LOAD_ENVELOPE_CHANNEL,
+      this.loadDisplay.envelopes.map((envelope) =>
+        this.selection.getState(envelope.loadId)
+      )
+    );
+    this.loadGlyphs.updateStates(
+      this.loadDisplay.glyphs.map((glyph) =>
+        this.selection.getState(glyph.loadId)
+      )
+    );
+    this.loadLabels.updateStates((loadId) => this.selection.getState(loadId));
     this.viewport.requestRender();
   }
 
@@ -311,14 +336,22 @@ export class Scene {
   private renderLoads(): void {
     const display = collectLoadDisplay(this.model, this.activeLoadCaseId);
     this.loadDisplay = display;
-    this.loadEnvelopes.setStrips(LOAD_ENVELOPE_CHANNEL, display.strips);
+    this.loadEnvelopes.setEnvelopes(
+      LOAD_ENVELOPE_CHANNEL,
+      display.envelopes,
+      (envelope) => this.selection.getState(envelope.loadId)
+    );
     this.loadEnvelopes.setVisible(
       LOAD_ENVELOPE_CHANNEL,
-      display.strips.length > 0
+      display.envelopes.length > 0
     );
-    this.loadGlyphs.update(display.glyphs);
+    this.loadGlyphs.update(display.glyphs, (glyph) =>
+      this.selection.getState(glyph.loadId)
+    );
     this.loadGlyphs.visible = display.glyphs.length > 0;
-    this.loadLabels.update(display.labels);
+    this.loadLabels.update(display.labels, (loadId) =>
+      this.selection.getState(loadId)
+    );
     this.refreshHitOverlay();
   }
 

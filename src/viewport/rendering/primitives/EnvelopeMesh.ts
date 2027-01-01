@@ -10,22 +10,26 @@ import type { CameraUniforms } from './CameraUniforms';
 import {
   envelopeOutlineSegments,
   type EnvelopeColor,
-  type EnvelopeStrip,
+  type Envelope,
 } from './envelopeGeometry';
-import {
-  LOAD_ENVELOPE_STYLE,
-  type EnvelopeStyle,
-} from './envelopeStyle';
+import { LOAD_ENVELOPE_STYLE, type EnvelopeStyle } from './envelopeStyle';
 import envelopeVertexShader from './shaders/envelope.vert.glsl?raw';
-import envelopeFragmentShader from './shaders/envelope.frag.glsl?raw';
+import envelopeFragmentSource from './shaders/envelope.frag.glsl?raw';
 import outlineVertexShader from './shaders/envelopeOutline.vert.glsl?raw';
-import outlineFragmentShader from './shaders/envelopeOutline.frag.glsl?raw';
+import outlineFragmentSource from './shaders/envelopeOutline.frag.glsl?raw';
+import {
+  injectSelectionFragment,
+  SELECTION_UNIFORMS,
+} from '../selection/selection';
+
+const envelopeFragmentShader = injectSelectionFragment(envelopeFragmentSource);
+const outlineFragmentShader = injectSelectionFragment(outlineFragmentSource);
 
 export type {
   EnvelopeColor,
   EnvelopePattern,
   EnvelopePoint,
-  EnvelopeStrip,
+  Envelope,
 } from './envelopeGeometry';
 
 export type { EnvelopeStyle } from './envelopeStyle';
@@ -35,9 +39,10 @@ interface OutlineSegment {
   end: readonly [number, number];
   color: EnvelopeColor;
   alpha: number;
+  state: number;
 }
 
-function encodeEnvelopePattern(pattern: EnvelopeStrip['pattern']): number {
+function encodeEnvelopePattern(pattern: Envelope['pattern']): number {
   switch (pattern) {
     case 'arrows':
       return 1;
@@ -53,18 +58,23 @@ function encodeEnvelopePattern(pattern: EnvelopeStrip['pattern']): number {
 }
 
 function buildOutlineSegments(
-  strips: readonly EnvelopeStrip[],
-  widthScale: number
-): OutlineSegment[] {
-  const out: OutlineSegment[] = [];
-  for (const strip of strips) {
-    const color: EnvelopeColor = strip.color ?? [1, 1, 1];
-    const alpha = strip.alpha ?? 1;
-    for (const segment of envelopeOutlineSegments(strip, widthScale)) {
-      out.push({ ...segment, color, alpha });
+  envelopes: readonly Envelope[],
+  widthScale: number,
+  states: readonly number[]
+): { segments: OutlineSegment[]; envelopeIndices: number[] } {
+  const segments: OutlineSegment[] = [];
+  const envelopeIndices: number[] = [];
+  for (let i = 0; i < envelopes.length; i++) {
+    const envelope = envelopes[i];
+    const color: EnvelopeColor = envelope.color ?? [1, 1, 1];
+    const alpha = envelope.alpha ?? 1;
+    const state = states[i] ?? 0;
+    for (const segment of envelopeOutlineSegments(envelope, widthScale)) {
+      segments.push({ ...segment, color, alpha, state });
+      envelopeIndices.push(i);
     }
   }
-  return out;
+  return { segments, envelopeIndices };
 }
 
 class EnvelopeFillMesh extends Mesh<Geometry, Shader> {
@@ -75,6 +85,7 @@ class EnvelopeFillMesh extends Mesh<Geometry, Shader> {
   private colorData = new Float32Array(0);
   private patternData = new Float32Array(0);
   private domainData = new Float32Array(0);
+  private stateData = new Float32Array(0);
   private capacity = 0;
   private readonly fillUniforms: UniformGroup;
 
@@ -117,6 +128,11 @@ class EnvelopeFillMesh extends Mesh<Geometry, Shader> {
       instance: true,
       size: 2,
     });
+    geometry.addAttribute('aState', {
+      buffer: new Float32Array(0),
+      instance: true,
+      size: 1,
+    });
     geometry.instanceCount = 0;
 
     const fillUniforms = new UniformGroup({
@@ -143,14 +159,17 @@ class EnvelopeFillMesh extends Mesh<Geometry, Shader> {
         type: 'f32',
       },
     });
-
     const glProgram = GlProgram.from({
       vertex: envelopeVertexShader,
       fragment: envelopeFragmentShader,
     });
     const shader = new Shader({
       glProgram,
-      resources: { cameraUniforms, fillUniforms },
+      resources: {
+        cameraUniforms,
+        fillUniforms,
+        selectionUniforms: SELECTION_UNIFORMS,
+      },
     });
 
     super({ geometry, shader });
@@ -175,30 +194,31 @@ class EnvelopeFillMesh extends Mesh<Geometry, Shader> {
     }
   }
 
-  update(strips: readonly EnvelopeStrip[]): void {
-    const count = strips.length;
+  update(envelopes: readonly Envelope[], states: readonly number[]): void {
+    const count = envelopes.length;
     this.prepare(count);
 
     for (let i = 0; i < count; i++) {
-      const strip = strips[i];
+      const envelope = envelopes[i];
       const o2 = i * 2;
       const o4 = i * 4;
 
-      this.startData[o2] = strip.start[0];
-      this.startData[o2 + 1] = strip.start[1];
-      this.endData[o2] = strip.end[0];
-      this.endData[o2 + 1] = strip.end[1];
-      this.widthData[o2] = strip.widthStart;
-      this.widthData[o2 + 1] = strip.widthEnd;
-      this.sData[o2] = strip.sStart;
-      this.sData[o2 + 1] = strip.sEnd;
-      this.colorData[o4] = strip.color?.[0] ?? 1;
-      this.colorData[o4 + 1] = strip.color?.[1] ?? 1;
-      this.colorData[o4 + 2] = strip.color?.[2] ?? 1;
-      this.colorData[o4 + 3] = strip.alpha ?? 1;
-      this.patternData[i] = encodeEnvelopePattern(strip.pattern);
-      this.domainData[o2] = strip.patternStart ?? strip.sStart;
-      this.domainData[o2 + 1] = strip.patternEnd ?? strip.sEnd;
+      this.startData[o2] = envelope.start[0];
+      this.startData[o2 + 1] = envelope.start[1];
+      this.endData[o2] = envelope.end[0];
+      this.endData[o2 + 1] = envelope.end[1];
+      this.widthData[o2] = envelope.widthStart;
+      this.widthData[o2 + 1] = envelope.widthEnd;
+      this.sData[o2] = envelope.sStart;
+      this.sData[o2 + 1] = envelope.sEnd;
+      this.colorData[o4] = envelope.color?.[0] ?? 1;
+      this.colorData[o4 + 1] = envelope.color?.[1] ?? 1;
+      this.colorData[o4 + 2] = envelope.color?.[2] ?? 1;
+      this.colorData[o4 + 3] = envelope.alpha ?? 1;
+      this.patternData[i] = encodeEnvelopePattern(envelope.pattern);
+      this.domainData[o2] = envelope.patternStart ?? envelope.sStart;
+      this.domainData[o2 + 1] = envelope.patternEnd ?? envelope.sEnd;
+      this.stateData[i] = states[i] ?? 0;
     }
 
     this.geometry.instanceCount = count;
@@ -210,6 +230,14 @@ class EnvelopeFillMesh extends Mesh<Geometry, Shader> {
     this.geometry.getBuffer('aColor').update();
     this.geometry.getBuffer('aPattern').update();
     this.geometry.getBuffer('aPatternDomain').update();
+    this.geometry.getBuffer('aState').update();
+  }
+
+  updateStates(states: readonly number[]): void {
+    const count = Math.min(states.length, this.capacity);
+    if (count === 0) return;
+    for (let i = 0; i < count; i++) this.stateData[i] = states[i] ?? 0;
+    this.geometry.getBuffer('aState').update();
   }
 
   private prepare(count: number): void {
@@ -224,6 +252,7 @@ class EnvelopeFillMesh extends Mesh<Geometry, Shader> {
     this.colorData = new Float32Array(capacity * 4);
     this.patternData = new Float32Array(capacity);
     this.domainData = new Float32Array(capacity * 2);
+    this.stateData = new Float32Array(capacity);
 
     this.geometry.getBuffer('aStart').data = this.startData;
     this.geometry.getBuffer('aEnd').data = this.endData;
@@ -232,6 +261,7 @@ class EnvelopeFillMesh extends Mesh<Geometry, Shader> {
     this.geometry.getBuffer('aColor').data = this.colorData;
     this.geometry.getBuffer('aPattern').data = this.patternData;
     this.geometry.getBuffer('aPatternDomain').data = this.domainData;
+    this.geometry.getBuffer('aState').data = this.stateData;
   }
 
   protected _calculateBounds() {
@@ -243,6 +273,7 @@ class EnvelopeOutlineMesh extends Mesh<Geometry, Shader> {
   private startData = new Float32Array(0);
   private endData = new Float32Array(0);
   private colorData = new Float32Array(0);
+  private stateData = new Float32Array(0);
   private capacity = 0;
   private readonly outlineUniforms: UniformGroup;
 
@@ -265,6 +296,11 @@ class EnvelopeOutlineMesh extends Mesh<Geometry, Shader> {
       instance: true,
       size: 4,
     });
+    geometry.addAttribute('aState', {
+      buffer: new Float32Array(0),
+      instance: true,
+      size: 1,
+    });
     geometry.instanceCount = 0;
 
     const outlineUniforms = new UniformGroup({
@@ -276,7 +312,11 @@ class EnvelopeOutlineMesh extends Mesh<Geometry, Shader> {
     });
     const shader = new Shader({
       glProgram,
-      resources: { cameraUniforms, outlineUniforms },
+      resources: {
+        cameraUniforms,
+        outlineUniforms,
+        selectionUniforms: SELECTION_UNIFORMS,
+      },
     });
 
     super({ geometry, shader });
@@ -303,6 +343,7 @@ class EnvelopeOutlineMesh extends Mesh<Geometry, Shader> {
       this.colorData[o4 + 1] = segment.color[1];
       this.colorData[o4 + 2] = segment.color[2];
       this.colorData[o4 + 3] = segment.alpha;
+      this.stateData[i] = segment.state;
     }
 
     this.geometry.instanceCount = count;
@@ -310,6 +351,19 @@ class EnvelopeOutlineMesh extends Mesh<Geometry, Shader> {
     this.geometry.getBuffer('aStart').update();
     this.geometry.getBuffer('aEnd').update();
     this.geometry.getBuffer('aColor').update();
+    this.geometry.getBuffer('aState').update();
+  }
+
+  updateStates(
+    states: readonly number[],
+    envelopeIndices: readonly number[]
+  ): void {
+    const count = Math.min(envelopeIndices.length, this.stateData.length);
+    if (count === 0) return;
+    for (let i = 0; i < count; i++) {
+      this.stateData[i] = states[envelopeIndices[i]] ?? 0;
+    }
+    this.geometry.getBuffer('aState').update();
   }
 
   private prepare(count: number): void {
@@ -320,10 +374,12 @@ class EnvelopeOutlineMesh extends Mesh<Geometry, Shader> {
     this.startData = new Float32Array(capacity * 2);
     this.endData = new Float32Array(capacity * 2);
     this.colorData = new Float32Array(capacity * 4);
+    this.stateData = new Float32Array(capacity);
 
     this.geometry.getBuffer('aStart').data = this.startData;
     this.geometry.getBuffer('aEnd').data = this.endData;
     this.geometry.getBuffer('aColor').data = this.colorData;
+    this.geometry.getBuffer('aState').data = this.stateData;
   }
 
   protected _calculateBounds() {
@@ -334,7 +390,9 @@ class EnvelopeOutlineMesh extends Mesh<Geometry, Shader> {
 export class EnvelopeMesh extends Container {
   private readonly fillMesh: EnvelopeFillMesh;
   private readonly outlineMesh: EnvelopeOutlineMesh;
-  private strips: readonly EnvelopeStrip[] = [];
+  private envelopes: readonly Envelope[] = [];
+  private states: readonly number[] = [];
+  private outlineEnvelopeIndices: readonly number[] = [];
   private style: EnvelopeStyle;
 
   constructor(cameraUniforms: CameraUniforms, style?: Partial<EnvelopeStyle>) {
@@ -358,16 +416,28 @@ export class EnvelopeMesh extends Container {
     if (this.style.widthScale !== prevWidthScale) this.rebuildOutline();
   }
 
-  update(strips: readonly EnvelopeStrip[]): void {
-    this.strips = strips;
-    this.fillMesh.update(strips);
+  update(envelopes: readonly Envelope[], states: readonly number[] = []): void {
+    this.envelopes = envelopes;
+    this.states = states;
+    this.fillMesh.update(envelopes, states);
     this.rebuildOutline();
   }
 
+  updateStates(states: readonly number[]): void {
+    if (states.length !== this.envelopes.length) return;
+    this.states = states;
+    this.fillMesh.updateStates(states);
+    this.outlineMesh.updateStates(states, this.outlineEnvelopeIndices);
+  }
+
   private rebuildOutline(): void {
-    this.outlineMesh.update(
-      buildOutlineSegments(this.strips, this.style.widthScale)
+    const { segments, envelopeIndices } = buildOutlineSegments(
+      this.envelopes,
+      this.style.widthScale,
+      this.states
     );
+    this.outlineEnvelopeIndices = envelopeIndices;
+    this.outlineMesh.update(segments);
   }
 
   override destroy(options?: Parameters<Container['destroy']>[0]): void {

@@ -21,6 +21,7 @@ uniform float uChannelFontSizePx[MAX_LABEL_CHANNELS]; // font size (px) per size
 out vec2 vUv;
 out vec4 vColor;
 flat out float vFontSizePx;
+flat out float vState;
 
 void main() {
     // World anchor -> screen px -> NDC (flip y).
@@ -31,6 +32,7 @@ void main() {
     float angle = aRotationAndFlags.x;
     int flags = int(aRotationAndFlags.y + 0.5);
     float fontSizePx = uChannelFontSizePx[flags & (MAX_LABEL_CHANNELS - 1)];
+    vState = float(flags / MAX_LABEL_CHANNELS);
     vec2 cs = vec2(cos(angle), sin(angle));
 
     // Screen px offset, scaled by the channel's font size.

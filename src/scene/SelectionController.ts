@@ -1,4 +1,4 @@
-import { SelState } from './SelState';
+import { SelState } from '../viewport/rendering/selection/SelState';
 
 export interface Selectable {
   readonly id: string;
@@ -137,7 +137,7 @@ export class SelectionController {
     if (this._selected.has(id)) s |= SelState.Selected;
     if (this._ghost.has(id)) s |= SelState.Ghost;
     if (this._hovered?.id === id || this._preview.has(id))
-      s |= SelState.Hovered;
+      s |= SelState.Highlighted;
     return s;
   }
 

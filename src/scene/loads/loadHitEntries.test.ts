@@ -12,7 +12,7 @@ const style = {
 
 function display(overrides: Partial<LoadDisplay>): LoadDisplay {
   return {
-    strips: [],
+    envelopes: [],
     glyphs: [],
     labels: [],
     widthScale: 1,
@@ -81,10 +81,31 @@ describe('load glyph hits', () => {
       index.pick({ point: { x: 0, z: 30 }, tolerance: 2 })
     ).toBeUndefined();
   });
+
+  it('requires a load glyph to be contained in inside mode', () => {
+    const index = indexFor(
+      display({
+        glyphs: [
+          { x: 0, z: 0, angle: 0, glyph: 'loadArrow', loadId: 'load-a' },
+        ],
+      }),
+      ['load-a']
+    );
+
+    const touchingTip = { minX: -5, minZ: 35, maxX: 5, maxZ: 45 };
+    expect(index.boxSelect({ box: touchingTip, mode: 'inside' })).toEqual([]);
+
+    const containing = { minX: -5, minZ: 18, maxX: 5, maxZ: 43 };
+    expect(
+      index
+        .boxSelect({ box: containing, mode: 'inside' })
+        .map((entity) => entity.id)
+    ).toEqual(['load-a']);
+  });
 });
 
 describe('load envelope hits', () => {
-  const strip = {
+  const envelope = {
     start: [0, 0] as const,
     end: [10, 0] as const,
     widthStart: 2,
@@ -95,7 +116,7 @@ describe('load envelope hits', () => {
   };
 
   it('hits the baseline, offset edge and caps analytically', () => {
-    const index = indexFor(display({ strips: [strip] }), ['load-a']);
+    const index = indexFor(display({ envelopes: [envelope] }), ['load-a']);
     const outlineOnly = excludeParts('infill');
 
     expect(
@@ -129,7 +150,7 @@ describe('load envelope hits', () => {
   });
 
   it('hits the envelope interior without counting outside space', () => {
-    const index = indexFor(display({ strips: [strip] }), ['load-a']);
+    const index = indexFor(display({ envelopes: [envelope] }), ['load-a']);
 
     expect(
       index.pick({ point: { x: 5, z: 1 }, tolerance: 0.1 })?.entity.id
@@ -142,9 +163,9 @@ describe('load envelope hits', () => {
     ).toBeUndefined();
   });
 
-  it('uses the latest strip for overlapping tie hits', () => {
+  it('uses the latest envelope for overlapping tie hits', () => {
     const index = indexFor(
-      display({ strips: [strip, { ...strip, loadId: 'load-b' }] }),
+      display({ envelopes: [envelope, { ...envelope, loadId: 'load-b' }] }),
       ['load-a', 'load-b']
     );
 

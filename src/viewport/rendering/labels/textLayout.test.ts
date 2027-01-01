@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { SelState } from '../selection/SelState';
 import {
   MAX_LABEL_CHANNELS,
   channelOfFlags,
   clampChannel,
+  labelStateOfFlags,
   packLabelFlags,
   FLOATS_PER_GLYPH,
   GLYPH_STRIDE,
@@ -265,5 +267,12 @@ describe('size channel flags', () => {
   it('fits exactly in the float32 flags slot', () => {
     const f = new Float32Array([packLabelFlags(MAX_LABEL_CHANNELS - 1)]);
     expect(channelOfFlags(f[0])).toBe(MAX_LABEL_CHANNELS - 1);
+  });
+
+  it('packs selection state above the channel bits', () => {
+    const state = SelState.Selected | SelState.Highlighted | SelState.Ghost;
+    const flags = packLabelFlags(7, state);
+    expect(channelOfFlags(flags)).toBe(7);
+    expect(labelStateOfFlags(flags)).toBe(state);
   });
 });

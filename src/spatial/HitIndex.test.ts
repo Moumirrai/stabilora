@@ -124,7 +124,6 @@ describe('HitIndex box selection', () => {
         kind: 'load',
         part: 'outline',
         layer: HIT_LAYERS.outline,
-        selectOnIntersect: true,
       },
     ]);
     return index;
@@ -138,10 +137,10 @@ describe('HitIndex box selection', () => {
     ).toEqual([icon]);
   });
 
-  it('honors intersect-only entries in inside mode', () => {
+  it('requires overlay shapes to be contained in inside mode', () => {
     const index = overlayIndex();
     expect(
       index.boxSelect({ box, mode: 'inside', filter: excludeParts('label') })
-    ).toEqual([icon]);
+    ).toEqual([]);
   });
 });

@@ -5,6 +5,7 @@ in vec2 vWorld;
 flat in vec2 vStart;
 flat in vec2 vEnd;
 flat in vec4 vColor;
+in float vState;
 
 out vec4 fragColor;
 
@@ -20,8 +21,11 @@ void main() {
 
     float halfStroke = uOutlineThickness * 0.5;
     float cov = clamp(halfStroke + 0.5 - dist, 0.0, 1.0);
-    float alpha = cov * vColor.a;
-    if (alpha <= 0.001) discard;
+    float ink = cov * vColor.a;
+    float glow = stateGlow(dist - halfStroke, vState);
+    vec3 color = applyStateColor(vColor.rgb, vState);
+    vec4 outColor = composeStateOutput(color, ink, glow, vState);
+    if (outColor.a <= 0.001) discard;
 
-    fragColor = vec4(vColor.rgb * alpha, alpha);
+    fragColor = outColor;
 }

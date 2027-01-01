@@ -34,8 +34,6 @@ export interface HitEntry {
   layer: number;
   /** Higher order wins distance ties (later rendered wins). */
   order?: number;
-  /** Include in `inside` marquee mode when the box intersects the shape. */
-  selectOnIntersect?: boolean;
 }
 
 export type HitFilter = (entry: HitEntry) => boolean;
@@ -161,7 +159,7 @@ export class HitIndex {
     for (const entry of candidates) {
       if (filter && !filter(entry)) continue;
       const intersects =
-        mode === 'inside' && !entry.selectOnIntersect
+        mode === 'inside'
           ? entry.shape.containedBy(box)
           : entry.shape.intersectsBox(box);
       if (!intersects || seen.has(entry.entity)) continue;

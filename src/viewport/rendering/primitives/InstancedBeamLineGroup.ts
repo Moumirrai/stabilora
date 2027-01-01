@@ -1,7 +1,13 @@
 import { Mesh, Geometry, Shader, GlProgram, UniformGroup } from 'pixi.js';
 import type { CameraUniforms } from './CameraUniforms';
 import beamVertexShader from './shaders/beam.vert.glsl?raw';
-import beamFragmentShader from './shaders/beam.frag.glsl?raw';
+import beamFragmentSource from './shaders/beam.frag.glsl?raw';
+import {
+  injectSelectionFragment,
+  SELECTION_UNIFORMS,
+} from '../selection/selection';
+
+const beamFragmentShader = injectSelectionFragment(beamFragmentSource);
 
 export interface BeamStyle {
   thickness: number;
@@ -42,11 +48,7 @@ export class InstancedBeamLineGroup extends Mesh<Geometry, Shader> {
       uBeamDashLength: { value: style?.dashLength ?? 8.0, type: 'f32' },
       uBeamGapLength: { value: style?.gapLength ?? 8.0, type: 'f32' },
       uBeamOffset: { value: style?.offset ?? 6.0, type: 'f32' },
-      uSelectColor: { value: [1.0, 0.8, 0.0], type: 'vec3<f32>' },
-      uGlowColor: { value: [1.0, 0.85, 0.0], type: 'vec3<f32>' },
-      uGhostAlpha: { value: 0.35, type: 'f32' },
     });
-
     const glProgram = GlProgram.from({
       vertex: beamVertexShader,
       fragment: beamFragmentShader,
@@ -57,6 +59,7 @@ export class InstancedBeamLineGroup extends Mesh<Geometry, Shader> {
       resources: {
         cameraUniforms,
         beamUniforms,
+        selectionUniforms: SELECTION_UNIFORMS,
       },
     });
 
@@ -101,6 +104,17 @@ export class InstancedBeamLineGroup extends Mesh<Geometry, Shader> {
     this.geometry.instanceCount = count;
     this.geometry.getBuffer('aStart').update();
     this.geometry.getBuffer('aEnd').update();
+    this.geometry.getBuffer('aState').update();
+  }
+
+  updateStates(states: readonly number[]): void {
+    const count = Math.min(
+      states.length,
+      this.geometry.instanceCount,
+      this.stateData.length
+    );
+    if (count === 0) return;
+    for (let i = 0; i < count; i++) this.stateData[i] = states[i];
     this.geometry.getBuffer('aState').update();
   }
 

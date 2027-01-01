@@ -9,6 +9,7 @@ flat in vec2 vS;
 flat in vec4 vColor;
 flat in float vPattern;
 flat in vec2 vPatternDomain;
+in float vState;
 
 out vec4 fragColor;
 
@@ -127,14 +128,16 @@ void main() {
         pattern = max(max(tick, shaft), head) * inside;
     }
 
+    vec3 baseColor = applyStateColor(vColor.rgb, vState);
+
     float fill = inside * uEnvelopeFillOpacity;
     float combined = (pattern + fill * (1.0 - pattern)) * vColor.a;
     if (combined <= 0.001) discard;
 
-    vec3 fillColor = mix(vColor.rgb, uEnvelopeFillColor, uEnvelopeFillColorMix);
+    vec3 fillColor = mix(baseColor, uEnvelopeFillColor, uEnvelopeFillColorMix);
     vec3 color = (
-        vColor.rgb * pattern + fillColor * fill * (1.0 - pattern)
+        baseColor * pattern + fillColor * fill * (1.0 - pattern)
     ) / max(pattern + fill * (1.0 - pattern), 1e-6);
 
-    fragColor = vec4(color * combined, combined);
+    fragColor = composeStateOutput(color, combined, 0.0, vState);
 }

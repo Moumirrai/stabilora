@@ -1,6 +1,6 @@
 import {
   buildLinearEnvelope,
-  type EnvelopeStrip,
+  type Envelope,
 } from '../../viewport/rendering/primitives/envelopeGeometry';
 import type { GlyphInstance } from '../../viewport/rendering/glyphs/instance';
 import type { LoadGlyphName } from '../../viewport/rendering/glyphs/loadGlyphs';
@@ -66,13 +66,13 @@ export type LoadLabelDatum =
   | LoadMomentLabel
   | LoadDistributedLabel;
 
-export type LoadDisplayStrip = EnvelopeStrip & { loadId: string };
+export type LoadDisplayEnvelope = Envelope & { loadId: string };
 export type LoadDisplayGlyph = GlyphInstance<LoadGlyphName> & {
   loadId: string;
 };
 
 export interface LoadDisplay {
-  strips: LoadDisplayStrip[];
+  envelopes: LoadDisplayEnvelope[];
   glyphs: LoadDisplayGlyph[];
   labels: LoadLabelDatum[];
   widthScale: number;
@@ -214,7 +214,7 @@ function appendMoment(
 
 function appendTransverseEnvelope(
   loadId: string,
-  out: LoadDisplayStrip[],
+  out: LoadDisplayEnvelope[],
   geometry: ElementGeometry,
   qStart: number,
   qEnd: number,
@@ -223,20 +223,20 @@ function appendTransverseEnvelope(
   if (Math.abs(qStart) <= EPSILON && Math.abs(qEnd) <= EPSILON) {
     return;
   }
-  for (const strip of buildLinearEnvelope({
+  for (const envelope of buildLinearEnvelope({
     start: geometry.start,
     end: geometry.end,
     widthStart: qStart * widthScale,
     widthEnd: qEnd * widthScale,
     pattern: 'arrows',
   })) {
-    out.push({ ...strip, loadId });
+    out.push({ ...envelope, loadId });
   }
 }
 
 function appendAxialEnvelope(
   loadId: string,
-  out: LoadDisplayStrip[],
+  out: LoadDisplayEnvelope[],
   geometry: ElementGeometry,
   qStart: number,
   qEnd: number,
@@ -245,20 +245,20 @@ function appendAxialEnvelope(
   if (Math.abs(qStart) <= EPSILON && Math.abs(qEnd) <= EPSILON) {
     return;
   }
-  // Split on the signed values first, then fold every strip onto local +z.
+  // Split on the signed values first, then fold every envelope onto local +z.
   const signed = buildLinearEnvelope({
     start: geometry.start,
     end: geometry.end,
     widthStart: qStart * widthScale,
     widthEnd: qEnd * widthScale,
   });
-  for (const strip of signed) {
-    const positive = strip.widthStart + strip.widthEnd >= 0;
+  for (const envelope of signed) {
+    const positive = envelope.widthStart + envelope.widthEnd >= 0;
     out.push({
-      ...strip,
+      ...envelope,
       loadId,
-      widthStart: Math.abs(strip.widthStart),
-      widthEnd: Math.abs(strip.widthEnd),
+      widthStart: Math.abs(envelope.widthStart),
+      widthEnd: Math.abs(envelope.widthEnd),
       pattern: positive ? 'axialArrowsForward' : 'axialArrowsBackward',
     });
   }
@@ -269,7 +269,8 @@ export function collectLoadDisplay(
   loadCaseId: string | null,
   options: LoadDisplayOptions = {}
 ): LoadDisplay {
-  if (!loadCaseId) return { strips: [], glyphs: [], labels: [], widthScale: 1 };
+  if (!loadCaseId)
+    return { envelopes: [], glyphs: [], labels: [], widthScale: 1 };
 
   const activeLoads: [string, Record<string, unknown>][] = [];
   for (const [loadId, value] of model.loads) {
@@ -295,7 +296,7 @@ export function collectLoadDisplay(
     options.widthScale ??
     (maxMagnitude > EPSILON ? targetHeight / maxMagnitude : 1);
 
-  const strips: LoadDisplayStrip[] = [];
+  const envelopes: LoadDisplayEnvelope[] = [];
   const glyphs: LoadDisplayGlyph[] = [];
   const labels: LoadLabelDatum[] = [];
 
@@ -331,10 +332,10 @@ export function collectLoadDisplay(
 
     const d = readDistributed(load);
     if (!d) continue;
-    appendAxialEnvelope(loadId, strips, geometry, d.q1x, d.q2x, widthScale);
+    appendAxialEnvelope(loadId, envelopes, geometry, d.q1x, d.q2x, widthScale);
     appendTransverseEnvelope(
       loadId,
-      strips,
+      envelopes,
       geometry,
       d.q1z,
       d.q2z,
@@ -362,5 +363,5 @@ export function collectLoadDisplay(
     );
   }
 
-  return { strips, glyphs, labels, widthScale };
+  return { envelopes, glyphs, labels, widthScale };
 }

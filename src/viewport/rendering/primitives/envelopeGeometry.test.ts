@@ -6,8 +6,8 @@ import {
 } from './envelopeGeometry';
 
 describe('envelopeGeometry', () => {
-  it('builds a single linear strip with a shared pattern domain', () => {
-    const strips = buildLinearEnvelope({
+  it('builds a single linear envelope with a shared pattern domain', () => {
+    const envelopes = buildLinearEnvelope({
       start: [0, 0],
       end: [10, 0],
       widthStart: -2,
@@ -16,8 +16,8 @@ describe('envelopeGeometry', () => {
       pattern: 'arrows',
     });
 
-    expect(strips).toHaveLength(1);
-    expect(strips[0]).toMatchObject({
+    expect(envelopes).toHaveLength(1);
+    expect(envelopes[0]).toMatchObject({
       start: [0, 0],
       end: [10, 0],
       widthStart: -2,
@@ -32,8 +32,8 @@ describe('envelopeGeometry', () => {
     });
   });
 
-  it('splits an interior zero crossing into consistent-sign strips', () => {
-    const strips = buildEnvelopeFromSamples({
+  it('splits an interior zero crossing into consistent-sign envelopes', () => {
+    const envelopes = buildEnvelopeFromSamples({
       start: [0, 0],
       end: [10, 0],
       samples: [
@@ -43,20 +43,20 @@ describe('envelopeGeometry', () => {
       color: [0, 0, 1],
     });
 
-    expect(strips).toHaveLength(2);
-    expect(strips[0].widthEnd).toBe(0);
-    expect(strips[1].widthStart).toBe(0);
-    expect(strips[0].end[0]).toBeCloseTo(4);
-    expect(strips[0].sEnd).toBeCloseTo(4);
-    expect(strips[1].start[0]).toBeCloseTo(4);
-    expect(strips[0].capStart).toBe(true);
-    expect(strips[0].capEnd).toBe(false);
-    expect(strips[1].capStart).toBe(false);
-    expect(strips[1].capEnd).toBe(true);
+    expect(envelopes).toHaveLength(2);
+    expect(envelopes[0].widthEnd).toBe(0);
+    expect(envelopes[1].widthStart).toBe(0);
+    expect(envelopes[0].end[0]).toBeCloseTo(4);
+    expect(envelopes[0].sEnd).toBeCloseTo(4);
+    expect(envelopes[1].start[0]).toBeCloseTo(4);
+    expect(envelopes[0].capStart).toBe(true);
+    expect(envelopes[0].capEnd).toBe(false);
+    expect(envelopes[1].capStart).toBe(false);
+    expect(envelopes[1].capEnd).toBe(true);
   });
 
-  it('snaps a crossing near an endpoint so strips keep one sign', () => {
-    const strips = buildEnvelopeFromSamples({
+  it('snaps a crossing near an endpoint so envelopes keep one sign', () => {
+    const envelopes = buildEnvelopeFromSamples({
       start: [0, 0],
       end: [10, 0],
       samples: [
@@ -66,13 +66,13 @@ describe('envelopeGeometry', () => {
       color: [0, 0, 1],
     });
 
-    expect(strips).toHaveLength(1);
-    expect(strips[0].widthStart).toBe(0);
-    expect(strips[0].widthEnd).toBe(1);
+    expect(envelopes).toHaveLength(1);
+    expect(envelopes[0].widthStart).toBe(0);
+    expect(envelopes[0].widthEnd).toBe(1);
   });
 
   it('merges exact breakpoints into the sampled positions', () => {
-    const strips = buildSampledEnvelope({
+    const envelopes = buildSampledEnvelope({
       start: [0, 0],
       end: [10, 0],
       width: (t) => t,
@@ -81,13 +81,13 @@ describe('envelopeGeometry', () => {
       color: [0, 0, 1],
     });
 
-    expect(strips.map((strip) => strip.end[0])).toEqual([3, 5, 10]);
-    expect(strips[0].widthEnd).toBeCloseTo(0.3);
-    expect(strips[1].start[0]).toBeCloseTo(3);
+    expect(envelopes.map((envelope) => envelope.end[0])).toEqual([3, 5, 10]);
+    expect(envelopes[0].widthEnd).toBeCloseTo(0.3);
+    expect(envelopes[1].start[0]).toBeCloseTo(3);
   });
 
-  it('keeps sampled strips continuous with a shared domain', () => {
-    const strips = buildSampledEnvelope({
+  it('keeps sampled envelopes continuous with a shared domain', () => {
+    const envelopes = buildSampledEnvelope({
       start: [0, 0],
       end: [10, 0],
       width: (t) => 2 * t - 1,
@@ -96,19 +96,19 @@ describe('envelopeGeometry', () => {
       pattern: 'hatch',
     });
 
-    expect(strips.length).toBeGreaterThanOrEqual(4);
-    for (const strip of strips) {
-      expect(strip.widthStart * strip.widthEnd).toBeGreaterThanOrEqual(0);
-      expect(strip.patternStart).toBe(0);
-      expect(strip.patternEnd).toBe(10);
+    expect(envelopes.length).toBeGreaterThanOrEqual(4);
+    for (const envelope of envelopes) {
+      expect(envelope.widthStart * envelope.widthEnd).toBeGreaterThanOrEqual(0);
+      expect(envelope.patternStart).toBe(0);
+      expect(envelope.patternEnd).toBe(10);
     }
-    expect(strips[0].capStart).toBe(true);
-    expect(strips[strips.length - 1].capEnd).toBe(true);
-    for (let i = 1; i < strips.length; i++) {
-      expect(strips[i].start).toEqual(strips[i - 1].end);
-      expect(strips[i].sStart).toBeCloseTo(strips[i - 1].sEnd);
-      expect(strips[i].capStart).toBe(false);
-      expect(strips[i - 1].capEnd).toBe(false);
+    expect(envelopes[0].capStart).toBe(true);
+    expect(envelopes[envelopes.length - 1].capEnd).toBe(true);
+    for (let i = 1; i < envelopes.length; i++) {
+      expect(envelopes[i].start).toEqual(envelopes[i - 1].end);
+      expect(envelopes[i].sStart).toBeCloseTo(envelopes[i - 1].sEnd);
+      expect(envelopes[i].capStart).toBe(false);
+      expect(envelopes[i - 1].capEnd).toBe(false);
     }
   });
 });

@@ -9,6 +9,7 @@ in vec2 aS;
 in vec4 aColor;
 in float aPattern;
 in vec2 aPatternDomain;
+in float aState;
 
 uniform mat3 uProjectionMatrix;
 uniform mat3 uWorldTransformMatrix;
@@ -24,6 +25,7 @@ flat out vec2 vS;
 flat out vec4 vColor;
 flat out float vPattern;
 flat out vec2 vPatternDomain;
+out float vState;
 
 void main() {
     float u = aExtrude.x * 0.5 + 0.5;
@@ -53,6 +55,7 @@ void main() {
     vColor = aColor;
     vPattern = aPattern;
     vPatternDomain = aPatternDomain;
+    vState = aState;
 
     mat3 worldMatrix = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
     gl_Position = vec4((worldMatrix * vec3(finalPos, 1.0)).xy, 0.0, 1.0);

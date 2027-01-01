@@ -41,12 +41,17 @@ export function clampChannel(channel: number): number {
     : Math.floor(channel);
 }
 
-export function packLabelFlags(channel: number): number {
-  return clampChannel(channel);
+/** Low bits select the size channel; bits above select the selection state. */
+export function packLabelFlags(channel: number, state = 0): number {
+  return clampChannel(channel) | ((Math.floor(state) & 7) << 5);
 }
 
 export function channelOfFlags(flags: number): number {
   return Math.floor(flags) & (MAX_LABEL_CHANNELS - 1);
+}
+
+export function labelStateOfFlags(flags: number): number {
+  return (Math.floor(flags) >> 5) & 7;
 }
 
 export interface LayoutMetrics {

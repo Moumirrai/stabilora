@@ -37,6 +37,7 @@ export class LabelLayer {
       options
     );
     viewport.screenContainer.addChild(
+      this.system.glowMesh,
       this.system.staticMesh,
       this.system.streamMesh
     );
